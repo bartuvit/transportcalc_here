@@ -110,6 +110,14 @@
 </div>
 
 <div class="card">
+  <div class="card-h"><div class="ic">🚫</div><h2>Zóny zákazu vjezdu</h2><button class="btn sm" onclick="openZone()">+ přidat zónu</button></div>
+  <div class="card-b">
+    <p class="hint" style="margin:0 0 10px">Pro vozidla od uvedené hmotnosti se router zóně vyhne (HERE <code>avoid[areas]</code>) a vjede do ní jen pro dojezd k cíli - chování „mimo dopravní obsluhu“. Polygon zadejte jako body <code>lat,lng</code> oddělené středníkem; výchozí pražská zóna je hrubý obrys vnitřku Pražského okruhu, upřesněte ho podle potřeby.</p>
+    <table><thead><tr><th>Zóna</th><th class="n">Od hmotnosti kg</th><th>Aktivní</th><th class="n">Bodů</th><th></th></tr></thead><tbody id="ztable"></tbody></table>
+  </div>
+</div>
+
+<div class="card">
   <div class="card-h"><div class="ic">💾</div><h2>Záloha a předání kolegům</h2></div>
   <div class="card-b">
     <p class="hint" style="margin:0">Nastavení je uložené v tomto prohlížeči. Exportem vznikne soubor JSON, který kolega naimportuje ve své kopii.</p>
@@ -138,6 +146,20 @@
   <div class="actions"><button class="btn" onclick="closeM('bmodal')">Zrušit</button><button class="primary inline" onclick="saveBranch()">Uložit pobočku</button></div>
 </div></div>
 
+<div class="modal" id="zmodal"><div class="dlg">
+  <h3 id="ztitle">Zóna</h3>
+  <input type="hidden" id="z_id">
+  <label>Název <span class="req">*</span></label><input type="text" id="z_name" placeholder="Praha – zóna nad 12 t">
+  <div class="row">
+    <div><label>Platí od celkové hmotnosti (kg)</label><input type="number" id="z_min" step="500"></div>
+    <div><label class="check" style="margin:28px 0 0"><input type="checkbox" id="z_on"> zóna aktivní</label></div>
+  </div>
+  <label>Polygon (lat,lng; lat,lng; …)</label>
+  <textarea id="z_poly" rows="5" style="width:100%;font:inherit;font-size:12px;padding:9px 11px;border:1px solid var(--line);border-radius:6px"></textarea>
+  <p class="hint">Tip: body získáte např. v Google Maps kliknutím pravým tlačítkem na mapu - zkopírují se souřadnice.</p>
+  <div class="actions"><button class="btn" onclick="closeM('zmodal')">Zrušit</button><button class="primary inline" onclick="saveZone()">Uložit zónu</button></div>
+</div></div>
+
 <div class="modal" id="vmodal"><div class="dlg">
   <h3 id="vtitle">Typ vozidla</h3>
   <input type="hidden" id="v_id">
@@ -160,9 +182,13 @@
 
 const API_KEY="9eJEZrKaW-FEimCQPE4WcjjrWiXdFPKscPX8tFAe0HA";
 const GEOCODE="https://geocode.search.hereapi.com/v1/geocode";
-const KEYS={branches:"dek_here_branches",settings:"dek_here_settings",vehicles:"dek_here_vehicles"};
+const KEYS={branches:"dek_here_branches",settings:"dek_here_settings",vehicles:"dek_here_vehicles",zones:"dek_here_zones"};
 const DEF={
   settings:{fuelOn:false,fuelRate:5},
+  zones:[
+    {id:"z1",name:"Praha – zóna zákazu nad 12 t (mimo dopravní obsluhu)",minWeight:12000,on:true,
+     polygon:"50.105,14.280;50.145,14.340;50.170,14.430;50.160,14.540;50.110,14.620;50.050,14.600;50.005,14.520;50.010,14.410;50.040,14.330"},
+  ],
   branches:[
     {id:"b1",name:"Stavebniny DEK Vestec",address:"Nad Jezerem 588, 252 42 Vestec",lat:49.981,lng:14.503,rate:50,min:1500,hr:150},
     {id:"b2",name:"Stavebniny DEK Praha Malešice",address:"Tiskařská 10, 108 00 Praha 10",lat:50.079,lng:14.522,rate:50,min:1500,hr:150},
@@ -175,7 +201,7 @@ const DEF={
 };
 const load=(k)=>{ try{ const v=JSON.parse(localStorage.getItem(KEYS[k])||"null"); return v??structuredClone(DEF[k]); }catch(e){ return structuredClone(DEF[k]); } };
 const store=(k,v)=>{ try{ localStorage.setItem(KEYS[k],JSON.stringify(v)); }catch(e){} };
-let settings=load("settings"), branches=load("branches"), vehicles=load("vehicles");
+let settings=load("settings"), branches=load("branches"), vehicles=load("vehicles"), zones=load("zones");
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const flash=(id,t)=>{ $(id).textContent=t; setTimeout(()=>$(id).textContent="",2500); };
@@ -243,9 +269,31 @@ function saveVehicle(){
 function delVehicle(id){ const v=vehicles.find(x=>x.id===id); if(confirm(`Smazat typ „${v.name}“?`)){ vehicles=vehicles.filter(x=>x.id!==id); if(vehicles.length&&!vehicles.some(x=>x.def)) vehicles[0].def=true; store("vehicles",vehicles); renderVehicles(); } }
 renderVehicles();
 
+// zóny
+const npts=s=>(s||"").split(";").filter(t=>t.trim()).length;
+function renderZones(){
+  $("ztable").innerHTML=zones.map(z=>`<tr><td>${esc(z.name)}</td><td class="n">${(z.minWeight||0).toLocaleString("cs-CZ")}</td><td>${z.on!==false?"ano":"ne"}</td><td class="n">${npts(z.polygon)}</td>
+    <td class="act"><button title="Upravit" onclick="openZone('${z.id}')">✎</button><button title="Smazat" onclick="delZone('${z.id}')">×</button></td></tr>`).join("")||'<tr><td colspan="5" class="hint">Žádná zóna.</td></tr>';
+}
+function openZone(id){
+  const z=id?zones.find(x=>x.id===id):null;
+  $("ztitle").textContent=z?"Upravit zónu":"Nová zóna";
+  $("z_id").value=z?z.id:""; $("z_name").value=z?z.name:""; $("z_min").value=z?z.minWeight:12000; $("z_on").checked=z?z.on!==false:true; $("z_poly").value=z?z.polygon:"";
+  $("zmodal").classList.add("open"); $("z_name").focus();
+}
+function saveZone(){
+  const name=$("z_name").value.trim(); if(!name){ alert("Vyplňte název."); return; }
+  if(npts($("z_poly").value)<3){ alert("Polygon potřebuje alespoň 3 body."); return; }
+  const z={id:$("z_id").value||("z"+Date.now()),name,minWeight:+$("z_min").value||0,on:$("z_on").checked,polygon:$("z_poly").value.trim()};
+  const i=zones.findIndex(x=>x.id===z.id); if(i>=0) zones[i]=z; else zones.push(z);
+  store("zones",zones); renderZones(); closeM("zmodal");
+}
+function delZone(id){ const z=zones.find(x=>x.id===id); if(confirm(`Smazat zónu „${z.name}“?`)){ zones=zones.filter(x=>x.id!==id); store("zones",zones); renderZones(); } }
+renderZones();
+
 // export / import
 function exportAll(){
-  const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([JSON.stringify({settings,branches,vehicles},null,1)],{type:"application/json"}));
+  const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([JSON.stringify({settings,branches,vehicles,zones},null,1)],{type:"application/json"}));
   a.download="nastaveni-dek-here.json"; a.click(); flash("msgX","Soubor stažen.");
 }
 function importAll(inp){
@@ -254,12 +302,13 @@ function importAll(inp){
     if(d.settings){ settings=d.settings; store("settings",settings); $("fuelRate").value=settings.fuelRate; $("fuelOn").checked=!!settings.fuelOn; }
     if(Array.isArray(d.branches)){ branches=d.branches; store("branches",branches); renderBranches(); }
     if(Array.isArray(d.vehicles)){ vehicles=d.vehicles; store("vehicles",vehicles); renderVehicles(); }
+    if(Array.isArray(d.zones)){ zones=d.zones; store("zones",zones); renderZones(); }
     flash("msgX","Nastavení importováno."); }).catch(()=>flash("msgX","Soubor se nepodařilo načíst."));
   inp.value="";
 }
 function resetAll(){ if(!confirm("Obnovit výchozí nastavení? Vlastní pobočky a typy vozidel se smažou.")) return;
-  settings=structuredClone(DEF.settings); branches=structuredClone(DEF.branches); vehicles=structuredClone(DEF.vehicles);
-  store("settings",settings); store("branches",branches); store("vehicles",vehicles);
+  settings=structuredClone(DEF.settings); branches=structuredClone(DEF.branches); vehicles=structuredClone(DEF.vehicles); zones=structuredClone(DEF.zones);
+  store("settings",settings); store("branches",branches); store("vehicles",vehicles); store("zones",zones); renderZones();
   $("fuelRate").value=settings.fuelRate; $("fuelOn").checked=settings.fuelOn; renderBranches(); renderVehicles(); flash("msgX","Obnoveno."); }
 
 </script>

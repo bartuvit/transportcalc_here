@@ -148,6 +148,7 @@
     <div class="row">
       <label class="check"><input type="checkbox" id="avoidToll"> vyhnout se zpoplatněným úsekům</label>
       <label class="check"><input type="checkbox" id="alts" checked> zobrazit alternativní trasy</label>
+      <label class="check"><input type="checkbox" id="useZones" checked> respektovat zóny zákazu vjezdu (dopravní obsluha)</label>
     </div>
 
     <h3 class="sec">Ceník</h3>
@@ -212,9 +213,13 @@ const ITEMS = {
 const $ = id => document.getElementById(id);
 
 // ----- sdílené nastavení (ukládá admin stránka do localStorage) -----
-const KEYS={branches:"dek_here_branches",settings:"dek_here_settings",vehicles:"dek_here_vehicles"};
+const KEYS={branches:"dek_here_branches",settings:"dek_here_settings",vehicles:"dek_here_vehicles",zones:"dek_here_zones"};
 const DEF={
   settings:{fuelOn:false,fuelRate:5},
+  zones:[
+    {id:"z1",name:"Praha – zóna zákazu nad 12 t (mimo dopravní obsluhu)",minWeight:12000,on:true,
+     polygon:"50.105,14.280;50.145,14.340;50.170,14.430;50.160,14.540;50.110,14.620;50.050,14.600;50.005,14.520;50.010,14.410;50.040,14.330"},
+  ],
   branches:[
     {id:"b1",name:"Stavebniny DEK Vestec",address:"Nad Jezerem 588, 252 42 Vestec",lat:49.981,lng:14.503,rate:50,min:1500,hr:150},
     {id:"b2",name:"Stavebniny DEK Praha Malešice",address:"Tiskařská 10, 108 00 Praha 10",lat:50.079,lng:14.522,rate:50,min:1500,hr:150},
@@ -226,8 +231,8 @@ const DEF={
   ],
 };
 const load=k=>{ try{ const v=JSON.parse(localStorage.getItem(KEYS[k])||"null"); return v??structuredClone(DEF[k]); }catch(e){ return structuredClone(DEF[k]); } };
-let settings=load("settings"), branches=load("branches"), vehicles=load("vehicles");
-window.addEventListener("storage",()=>{ settings=load("settings"); branches=load("branches"); vehicles=load("vehicles"); renderBranches(); renderPresets(); if(lastRoutes) renderResults(); });
+let settings=load("settings"), branches=load("branches"), vehicles=load("vehicles"), zones=load("zones");
+window.addEventListener("storage",()=>{ settings=load("settings"); branches=load("branches"); vehicles=load("vehicles"); zones=load("zones"); renderBranches(); renderPresets(); drawZones(); if(lastRoutes) renderResults(); });
 
 // ----- vozidla -----
 let preset=null;
@@ -267,7 +272,24 @@ renderBranches();
 // ----- mapa -----
 const map = L.map("map",{zoomControl:true}).setView([49.8,15.5],7);
 L.tileLayer(`https://maps.hereapi.com/v3/base/mc/{z}/{x}/{y}/png8?style=lite.day&lang=cs&apiKey=${API_KEY}`,{maxZoom:19,attribution:"&copy; HERE"}).addTo(map);
+let zoneLayer = L.layerGroup().addTo(map);
 let drawn = L.layerGroup().addTo(map);
+const parsePoly=s=>s.split(";").map(t=>t.trim().split(",").map(Number)).filter(a=>a.length===2&&a.every(n=>!isNaN(n)));
+function drawZones(){
+  zoneLayer.clearLayers();
+  zones.filter(z=>z.on!==false).forEach(z=>{ const pts=parsePoly(z.polygon||""); if(pts.length>=3)
+    L.polygon(pts,{color:"#b4610a",weight:1.5,dashArray:"6 4",fillColor:"#b4610a",fillOpacity:.06}).bindTooltip(`${z.name} (nad ${(z.minWeight||0).toLocaleString("cs-CZ")} kg)`).addTo(zoneLayer); });
+}
+drawZones();
+function zoneParams(){
+  if(!$("useZones").checked) return "";
+  const w=+$("weight").value||0;
+  const act=zones.filter(z=>z.on!==false&&w>=(z.minWeight||0)).map(z=>parsePoly(z.polygon||"")).filter(p=>p.length>=3);
+  if(!act.length) return "";
+  return "&avoid[areas]="+encodeURIComponent(act.map(p=>"polygon:"+p.map(a=>a.join(",")).join(";")).join("|"));
+}
+const NOTICE_CS={violatedBlockedRoad:"vjezd do zóny se zákazem – pouze jako dopravní obsluha k cíli",violatedVehicleRestriction:"trasa používá silnici zakázanou pro zadané vozidlo",violatedAvoidTollRoad:"nepodařilo se vyhnout zpoplatněnému úseku",violatedTurnRestriction:"zakázané odbočení",violatedAvoidUTurns:"otáčení na trase",violatedAvoidDifficultTurns:"obtížné odbočení"};
+const noticeText=n=>NOTICE_CS[n.code]||n.title||n.code;
 
 // ----- pomocné -----
 const setStatus=(t,err=false)=>{$("status").textContent=t;$("status").className=err?"err":"";};
@@ -382,7 +404,7 @@ async function calc(){
     let url=`${ROUTER}?transportMode=truck&origin=${o.lat},${o.lng}&destination=${d.lat},${d.lng}`
       + vias.map(v=>`&via=${v.lat},${v.lng}`).join("")
       + `&return=summary,polyline&routingMode=fast&departureTime=any&lang=cs&units=metric`
-      + ($("alts").checked?"&alternatives=2":"") + ($("avoidToll").checked?"&avoid[features]=tollRoad":"")
+      + ($("alts").checked?"&alternatives=2":"") + ($("avoidToll").checked?"&avoid[features]=tollRoad":"") + zoneParams()
       + vehicleParams() + `&apiKey=${API_KEY}`;
     $("req").textContent=url.replace(API_KEY,"…apiKey…");
     setStatus("Počítám trasu v HERE Routing API…");
@@ -401,7 +423,7 @@ async function calc(){
       const line=L.polyline(coords,{color:COLORS[i]||"#888",weight:i===0?6:4,opacity:i===0?.95:.55}).addTo(drawn);
       lines.push(line); bounds=bounds?bounds.extend(line.getBounds()):line.getBounds();
       return {len:route.sections.reduce((a,s)=>a+s.summary.length,0), dur:route.sections.reduce((a,s)=>a+s.summary.duration,0),
-              notices:[...new Set(route.sections.flatMap(s=>(s.notices||[]).map(n=>n.title)))]};
+              notices:[...new Set(route.sections.flatMap(s=>(s.notices||[]).map(noticeText)))]};
     });
     selRoute=0; renderResults(); map.fitBounds(bounds.pad(0.1));
     setStatus(`Hotovo – ${j.routes.length} trasa/y, vozidlo: ${presetName()}.`);
@@ -415,7 +437,7 @@ function renderResults(){
     const q=quoteFor(rt.len);
     el.innerHTML=`<div class="big">${fmtKm(rt.len)}<small>${fmtTime(rt.dur)}</small></div>
       <div class="meta"><span>cena celkem <b>${fmtCzk(q.total)}</b></span><span>${i===0?"hlavní trasa":"alternativa "+i}</span></div>
-      ${rt.notices.length?`<div class="notice">${rt.notices.join("; ")}</div>`:""}`;
+      ${rt.notices.length?`<div class="notice">⚠ ${rt.notices.join("; ")}</div>`:""}`;
     el.onclick=()=>{ selRoute=i; renderResults(); lines.forEach((l,k)=>l.setStyle({weight:k===i?6:4,opacity:k===i?.95:.45})); lines[i].bringToFront(); };
     $("results").appendChild(el);
   });
