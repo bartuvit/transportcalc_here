@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TransportCalc HERE – administrace</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#f5f6f8;--panel:#fff;--ink:#1f2328;--muted:#6b7280;--line:#e2e5ea;--line2:#eef0f3;--red:#e3000f;--red-dark:#b8000c;--ok:#1f7a3a;--warn:#b4610a;--field:#f8f9fb;--radius:8px}
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%}
+  body{font-family:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;font-size:14px;color:var(--ink);background:var(--bg)}
+  header.top{background:#fff;border-bottom:1px solid var(--line);padding:10px 20px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:1500}
+  .logo{width:40px;height:40px;border-radius:50%;background:var(--red);color:#fff;font-weight:800;font-size:18px;display:grid;place-items:center;flex:none}
+  .brand{line-height:1.15}
+  .brand b{font-size:17px;font-weight:700;display:block}
+  .brand small{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
+  .ver{display:inline-block;margin-left:6px;font-size:10px;letter-spacing:0;text-transform:none;background:var(--line2);color:var(--muted);padding:1px 7px;border-radius:999px;vertical-align:middle;font-weight:500}
+  header.top .spacer{flex:1}
+  .btn{font:inherit;font-size:13px;font-weight:500;padding:7px 12px;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:6px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+  .btn:hover{background:var(--field)}
+  .btn.danger{color:var(--red);border-color:#f3c3c6}
+  .btn.danger:hover{background:#fff4f4}
+  .btn.sm{padding:5px 9px;font-size:12px}
+  main{max-width:780px;margin:0 auto;padding:22px 16px 60px;display:grid;gap:20px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 1px 2px rgba(16,24,40,.04)}
+  .card-h{display:flex;align-items:center;gap:12px;padding:16px 20px;border-bottom:1px solid var(--line)}
+  .card-h .ic{width:30px;height:30px;border-radius:8px;background:var(--line2);display:grid;place-items:center;font-size:15px}
+  .card-h h2{margin:0;font-size:15px;font-weight:700;flex:1}
+  .card-b{padding:18px 20px 20px}
+  h3.sec{font-size:14px;font-weight:700;margin:22px 0 12px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+  h3.sec:first-child{margin-top:0}
+  label{display:block;font-size:12px;font-weight:500;color:#374151;margin:10px 0 5px}
+  label .req{color:var(--red)}
+  label .soft{color:var(--muted);font-weight:400}
+  input[type=text],input[type=number],select{width:100%;font:inherit;padding:9px 11px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink)}
+  input:disabled,select:disabled{background:var(--field);color:var(--muted)}
+  input:focus,select:focus{outline:2px solid rgba(227,0,15,.25);outline-offset:0;border-color:var(--red)}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+  .check{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:400;color:var(--ink);margin-top:10px}
+  .check input{width:auto;accent-color:var(--red)}
+  .hint{font-size:12px;color:var(--muted);margin:6px 0 0}
+  .primary{width:100%;font:inherit;font-weight:600;font-size:15px;padding:13px;border:0;border-radius:8px;background:var(--red);color:#fff;cursor:pointer;margin-top:18px}
+  .primary:hover{background:var(--red-dark)} .primary:disabled{opacity:.6;cursor:wait}
+  .primary.inline{width:auto;margin:0;padding:8px 16px;font-size:13px}
+  .seg{display:flex;background:var(--line2);padding:3px;border-radius:8px;gap:3px;flex-wrap:wrap}
+  .seg button{flex:1;font:inherit;font-size:13px;font-weight:500;padding:8px 12px;border:0;background:transparent;color:var(--muted);border-radius:6px;cursor:pointer;white-space:nowrap}
+  .seg button.on{background:#fff;color:var(--red);box-shadow:0 1px 2px rgba(16,24,40,.12)}
+  .modal{position:fixed;inset:0;background:rgba(17,24,39,.5);display:none;place-items:center;z-index:2000;padding:16px}
+  .modal.open{display:grid}
+  .dlg{background:#fff;width:min(560px,100%);max-height:92vh;overflow:auto;border-radius:12px;padding:22px 24px;box-shadow:0 20px 50px rgba(0,0,0,.3)}
+  .dlg h3{margin:0 0 4px;font-size:17px;font-weight:700}
+  .dlg .actions{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}
+  .geo{font-size:11px;color:var(--muted);margin-top:5px;min-height:14px}
+  .msg{font-size:12px;color:var(--ok);min-height:16px}
+  @media (max-width:600px){.row,.row3{grid-template-columns:1fr}}
+
+  main{max-width:980px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th{text-align:left;font-weight:500;color:var(--muted);padding:8px;border-bottom:1px solid var(--line);font-size:12px}
+  td{padding:9px 8px;border-bottom:1px solid var(--line2);vertical-align:middle}
+  td.n,th.n{text-align:right;white-space:nowrap}
+  td.act{white-space:nowrap;text-align:right}
+  td.act button{border:0;background:none;color:var(--muted);cursor:pointer;font-size:14px;padding:2px 6px;border-radius:4px}
+  td.act button:hover{color:var(--ink);background:var(--field)}
+  .tag{display:inline-block;font-size:10px;font-weight:600;padding:2px 8px;border-radius:999px;background:#fde8e9;color:var(--red);margin-left:8px;vertical-align:middle}
+  .tools{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;align-items:center}
+  .empty{font-size:12px;color:var(--muted);padding:12px;border:1px dashed var(--line);border-radius:8px;margin-top:8px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;align-items:end}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="logo">D</div>
+  <div class="brand"><b>TransportCalc HERE</b><small>Administrace <span class="ver">test</span></small></div>
+  <div class="spacer"></div>
+  <a class="btn" href="index.html">← Kalkulátor</a>
+</header>
+<main>
+
+<div class="card">
+  <div class="card-h"><div class="ic">⛽</div><h2>Palivový příplatek</h2></div>
+  <div class="card-b">
+    <p class="hint" style="margin:0 0 6px">Platí hromadně pro všechny pobočky. Počítá se jako km (tam i zpět, pokud je zapnuto) × sazba.</p>
+    <div class="grid">
+      <div><label>Sazba Kč/km</label><input type="number" id="fuelRate" step="0.5"></div>
+      <div><label class="check" style="margin:0 0 9px"><input type="checkbox" id="fuelOn"> palivový příplatek zapnutý</label></div>
+    </div>
+    <div class="tools"><button class="primary inline" onclick="saveSettings()">Uložit</button><span class="msg" id="msgS"></span></div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-h"><div class="ic">🏬</div><h2>Pobočky a ceníky</h2><button class="btn sm" onclick="openBranch()">+ přidat pobočku</button></div>
+  <div class="card-b">
+    <p class="hint" style="margin:0 0 10px">Pobočky se nabízejí v adrese a určují sazbu, minimální cenu dopravy a cenu skládání HR.</p>
+    <table><thead><tr><th>Pobočka</th><th>Adresa</th><th class="n">Kč/km</th><th class="n">Min. cena</th><th class="n">HR Kč/skl</th><th></th></tr></thead><tbody id="btable"></tbody></table>
+    <div class="empty" id="bempty" style="display:none">Zatím žádná pobočka.</div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-h"><div class="ic">🚚</div><h2>Typy vozidel</h2><button class="btn sm" onclick="openVehicle()">+ přidat typ vozidla</button></div>
+  <div class="card-b">
+    <p class="hint" style="margin:0 0 10px">Nabízejí se jako předvolby v kalkulátoru. Jeden typ je výchozí; „Vlastní“ je v kalkulátoru vždy.</p>
+    <table><thead><tr><th>Název</th><th class="n">Hmotnost kg</th><th class="n">Výška cm</th><th class="n">Šířka cm</th><th class="n">Délka cm</th><th class="n">Nápravy</th><th>Typ</th><th></th></tr></thead><tbody id="vtable"></tbody></table>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-h"><div class="ic">💾</div><h2>Záloha a předání kolegům</h2></div>
+  <div class="card-b">
+    <p class="hint" style="margin:0">Nastavení je uložené v tomto prohlížeči. Exportem vznikne soubor JSON, který kolega naimportuje ve své kopii.</p>
+    <div class="tools">
+      <button class="btn" onclick="exportAll()">Exportovat nastavení</button>
+      <button class="btn" onclick="document.getElementById('impfile').click()">Importovat nastavení</button>
+      <input type="file" id="impfile" accept=".json" style="display:none" onchange="importAll(this)">
+      <button class="btn danger" onclick="resetAll()">Obnovit výchozí</button>
+      <span class="msg" id="msgX"></span>
+    </div>
+  </div>
+</div>
+</main>
+
+<div class="modal" id="bmodal"><div class="dlg">
+  <h3 id="btitle">Pobočka</h3>
+  <input type="hidden" id="b_id">
+  <label>Název <span class="req">*</span></label><input type="text" id="b_name" placeholder="Stavebniny DEK Vestec">
+  <label>Adresa <span class="req">*</span></label><input type="text" id="b_addr" placeholder="Nad Jezerem 588, 252 42 Vestec" onchange="geoBranchAddr()">
+  <div class="geo" id="b_geo"></div>
+  <div class="row3">
+    <div><label>Sazba Kč/km</label><input type="number" id="b_rate" step="0.5"></div>
+    <div><label>Minimální cena Kč</label><input type="number" id="b_min" step="50"></div>
+    <div><label>Skládání HR Kč/skl</label><input type="number" id="b_hr" step="10"></div>
+  </div>
+  <div class="actions"><button class="btn" onclick="closeM('bmodal')">Zrušit</button><button class="primary inline" onclick="saveBranch()">Uložit pobočku</button></div>
+</div></div>
+
+<div class="modal" id="vmodal"><div class="dlg">
+  <h3 id="vtitle">Typ vozidla</h3>
+  <input type="hidden" id="v_id">
+  <label>Název <span class="req">*</span></label><input type="text" id="v_name" placeholder="Sólo">
+  <div class="row3">
+    <div><label>Celková hmotnost (kg)</label><input type="number" id="v_weight"></div>
+    <div><label>Výška (cm)</label><input type="number" id="v_height"></div>
+    <div><label>Šířka (cm)</label><input type="number" id="v_width"></div>
+  </div>
+  <div class="row3">
+    <div><label>Délka (cm)</label><input type="number" id="v_length"></div>
+    <div><label>Počet náprav</label><input type="number" id="v_axles"></div>
+    <div><label>Typ</label><select id="v_type"><option value="straightTruck">sólo</option><option value="tractor">tahač</option></select></div>
+  </div>
+  <label class="check"><input type="checkbox" id="v_default"> výchozí typ v kalkulátoru</label>
+  <div class="actions"><button class="btn" onclick="closeM('vmodal')">Zrušit</button><button class="primary inline" onclick="saveVehicle()">Uložit typ</button></div>
+</div></div>
+
+<script>
+
+const API_KEY="9eJEZrKaW-FEimCQPE4WcjjrWiXdFPKscPX8tFAe0HA";
+const GEOCODE="https://geocode.search.hereapi.com/v1/geocode";
+const KEYS={branches:"dek_here_branches",settings:"dek_here_settings",vehicles:"dek_here_vehicles"};
+const DEF={
+  settings:{fuelOn:false,fuelRate:5},
+  branches:[
+    {id:"b1",name:"Stavebniny DEK Vestec",address:"Nad Jezerem 588, 252 42 Vestec",lat:49.981,lng:14.503,rate:50,min:1500,hr:150},
+    {id:"b2",name:"Stavebniny DEK Praha Malešice",address:"Tiskařská 10, 108 00 Praha 10",lat:50.079,lng:14.522,rate:50,min:1500,hr:150},
+  ],
+  vehicles:[
+    {id:"v1",name:"Sólo",weight:26000,height:350,width:255,length:990,axles:3,vtype:"straightTruck",def:true},
+    {id:"v2",name:"Souprava",weight:40000,height:400,width:255,length:1650,axles:5,vtype:"tractor",def:false},
+    {id:"v3",name:"Dodávka",weight:3500,height:270,width:220,length:620,axles:2,vtype:"straightTruck",def:false},
+  ],
+};
+const load=(k)=>{ try{ const v=JSON.parse(localStorage.getItem(KEYS[k])||"null"); return v??structuredClone(DEF[k]); }catch(e){ return structuredClone(DEF[k]); } };
+const store=(k,v)=>{ try{ localStorage.setItem(KEYS[k],JSON.stringify(v)); }catch(e){} };
+let settings=load("settings"), branches=load("branches"), vehicles=load("vehicles");
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const flash=(id,t)=>{ $(id).textContent=t; setTimeout(()=>$(id).textContent="",2500); };
+const closeM=id=>$(id).classList.remove("open");
+
+// nastavení
+$("fuelRate").value=settings.fuelRate; $("fuelOn").checked=!!settings.fuelOn;
+function saveSettings(){ settings={fuelOn:$("fuelOn").checked,fuelRate:+$("fuelRate").value||0}; store("settings",settings); flash("msgS","Uloženo."); }
+
+// pobočky
+function renderBranches(){
+  $("btable").innerHTML=branches.map(b=>`<tr><td>${esc(b.name)}</td><td>${esc(b.address)}${b.lat?"":' <span style="color:var(--red)">(bez souřadnic)</span>'}</td><td class="n">${b.rate}</td><td class="n">${b.min}</td><td class="n">${b.hr}</td>
+    <td class="act"><button title="Upravit" onclick="openBranch('${b.id}')">✎</button><button title="Smazat" onclick="delBranch('${b.id}')">×</button></td></tr>`).join("");
+  $("bempty").style.display=branches.length?"none":"";
+}
+function openBranch(id){
+  const b=id?branches.find(x=>x.id===id):null;
+  $("btitle").textContent=b?"Upravit pobočku":"Nová pobočka";
+  $("b_id").value=b?b.id:""; $("b_name").value=b?b.name:""; $("b_addr").value=b?b.address:"";
+  $("b_rate").value=b?b.rate:50; $("b_min").value=b?b.min:1500; $("b_hr").value=b?b.hr:150;
+  $("b_geo").textContent=b&&b.lat?`${b.lat.toFixed(5)}, ${b.lng.toFixed(5)}`:""; $("b_geo").dataset.lat=b?.lat||""; $("b_geo").dataset.lng=b?.lng||"";
+  $("bmodal").classList.add("open"); $("b_name").focus();
+}
+async function geoBranchAddr(){
+  const q=$("b_addr").value.trim(); if(!q) return;
+  $("b_geo").textContent="Hledám souřadnice…"; $("b_geo").dataset.lat="";
+  try{
+    const r=await fetch(`${GEOCODE}?q=${encodeURIComponent(q)}&at=49.8,15.5&lang=cs&limit=1&apiKey=${API_KEY}`); const j=await r.json(); const it=j.items&&j.items[0];
+    if(!it) throw new Error("Adresa nenalezena.");
+    $("b_geo").textContent=`${it.address.label} (${it.position.lat.toFixed(5)}, ${it.position.lng.toFixed(5)})`; $("b_geo").dataset.lat=it.position.lat; $("b_geo").dataset.lng=it.position.lng;
+  }catch(e){ $("b_geo").textContent=e.message; }
+}
+async function saveBranch(){
+  const name=$("b_name").value.trim(), address=$("b_addr").value.trim();
+  if(!name||!address){ alert("Vyplňte název a adresu."); return; }
+  if(!$("b_geo").dataset.lat) await geoBranchAddr();
+  const b={id:$("b_id").value||("b"+Date.now()),name,address,lat:+$("b_geo").dataset.lat||null,lng:+$("b_geo").dataset.lng||null,rate:+$("b_rate").value||0,min:+$("b_min").value||0,hr:+$("b_hr").value||0};
+  const i=branches.findIndex(x=>x.id===b.id); if(i>=0) branches[i]=b; else branches.push(b);
+  store("branches",branches); renderBranches(); closeM("bmodal");
+}
+function delBranch(id){ const b=branches.find(x=>x.id===id); if(confirm(`Smazat pobočku „${b.name}“?`)){ branches=branches.filter(x=>x.id!==id); store("branches",branches); renderBranches(); } }
+renderBranches();
+
+// vozidla
+function renderVehicles(){
+  $("vtable").innerHTML=vehicles.map(v=>`<tr><td>${esc(v.name)}${v.def?'<span class="tag">výchozí</span>':""}</td><td class="n">${v.weight.toLocaleString("cs-CZ")}</td><td class="n">${v.height}</td><td class="n">${v.width}</td><td class="n">${v.length}</td><td class="n">${v.axles}</td><td>${v.vtype==="tractor"?"tahač":"sólo"}</td>
+    <td class="act"><button title="Upravit" onclick="openVehicle('${v.id}')">✎</button><button title="Smazat" onclick="delVehicle('${v.id}')">×</button></td></tr>`).join("");
+}
+function openVehicle(id){
+  const v=id?vehicles.find(x=>x.id===id):null;
+  $("vtitle").textContent=v?"Upravit typ vozidla":"Nový typ vozidla";
+  $("v_id").value=v?v.id:""; $("v_name").value=v?v.name:"";
+  $("v_weight").value=v?v.weight:26000; $("v_height").value=v?v.height:350; $("v_width").value=v?v.width:255; $("v_length").value=v?v.length:990; $("v_axles").value=v?v.axles:3; $("v_type").value=v?v.vtype:"straightTruck";
+  $("v_default").checked=v?!!v.def:!vehicles.length;
+  $("vmodal").classList.add("open"); $("v_name").focus();
+}
+function saveVehicle(){
+  const name=$("v_name").value.trim(); if(!name){ alert("Vyplňte název."); return; }
+  const v={id:$("v_id").value||("v"+Date.now()),name,weight:+$("v_weight").value||0,height:+$("v_height").value||0,width:+$("v_width").value||0,length:+$("v_length").value||0,axles:+$("v_axles").value||2,vtype:$("v_type").value,def:$("v_default").checked};
+  if(v.def) vehicles.forEach(x=>x.def=false);
+  const i=vehicles.findIndex(x=>x.id===v.id); if(i>=0) vehicles[i]=v; else vehicles.push(v);
+  if(!vehicles.some(x=>x.def)) vehicles[0].def=true;
+  store("vehicles",vehicles); renderVehicles(); closeM("vmodal");
+}
+function delVehicle(id){ const v=vehicles.find(x=>x.id===id); if(confirm(`Smazat typ „${v.name}“?`)){ vehicles=vehicles.filter(x=>x.id!==id); if(vehicles.length&&!vehicles.some(x=>x.def)) vehicles[0].def=true; store("vehicles",vehicles); renderVehicles(); } }
+renderVehicles();
+
+// export / import
+function exportAll(){
+  const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([JSON.stringify({settings,branches,vehicles},null,1)],{type:"application/json"}));
+  a.download="nastaveni-dek-here.json"; a.click(); flash("msgX","Soubor stažen.");
+}
+function importAll(inp){
+  const f=inp.files[0]; if(!f) return;
+  f.text().then(t=>{ const d=JSON.parse(t);
+    if(d.settings){ settings=d.settings; store("settings",settings); $("fuelRate").value=settings.fuelRate; $("fuelOn").checked=!!settings.fuelOn; }
+    if(Array.isArray(d.branches)){ branches=d.branches; store("branches",branches); renderBranches(); }
+    if(Array.isArray(d.vehicles)){ vehicles=d.vehicles; store("vehicles",vehicles); renderVehicles(); }
+    flash("msgX","Nastavení importováno."); }).catch(()=>flash("msgX","Soubor se nepodařilo načíst."));
+  inp.value="";
+}
+function resetAll(){ if(!confirm("Obnovit výchozí nastavení? Vlastní pobočky a typy vozidel se smažou.")) return;
+  settings=structuredClone(DEF.settings); branches=structuredClone(DEF.branches); vehicles=structuredClone(DEF.vehicles);
+  store("settings",settings); store("branches",branches); store("vehicles",vehicles);
+  $("fuelRate").value=settings.fuelRate; $("fuelOn").checked=settings.fuelOn; renderBranches(); renderVehicles(); flash("msgX","Obnoveno."); }
+
+</script>
+</body>
+</html>
