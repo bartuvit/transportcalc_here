@@ -24,7 +24,8 @@
   .btn.danger{color:var(--red);border-color:#f3c3c6}
   .btn.danger:hover{background:#fff4f4}
   .btn.sm{padding:5px 9px;font-size:12px}
-  main{max-width:780px;margin:0 auto;padding:22px 16px 60px;display:grid;gap:20px}
+  main{max-width:none;margin:0;padding:18px 18px 40px;display:grid;grid-template-columns:minmax(380px,460px) 1fr;gap:18px;align-items:start}
+  @media (max-width:960px){main{grid-template-columns:1fr}}
   .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 1px 2px rgba(16,24,40,.04)}
   .card-h{display:flex;align-items:center;gap:12px;padding:16px 20px;border-bottom:1px solid var(--line)}
   .card-h .ic{width:30px;height:30px;border-radius:8px;background:var(--line2);display:grid;place-items:center;font-size:15px}
@@ -80,7 +81,12 @@
   .linkbtn:hover{text-decoration:underline}
   .vsum{font-size:12px;color:var(--muted);margin-top:8px}
   /* výsledky */
-  #map{height:380px;border-radius:8px;border:1px solid var(--line);background:var(--line2)}
+  #map{height:calc(100vh - 150px);min-height:420px;border-radius:8px;border:1px solid var(--line);background:var(--line2)}
+  @media (max-width:960px){#map{height:55vh}}
+  .links{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center}
+  .links .lbl{font-size:12px;color:var(--muted);margin-right:4px}
+  .leaflet-popup-content{font:13px "Inter",sans-serif;margin:10px 12px}
+  .leaflet-popup-content a{color:var(--red);font-weight:500;margin-right:8px;white-space:nowrap}
   #status{min-height:18px;font-size:12px;color:var(--muted);margin:10px 0 0}
   #status.err{color:var(--red)}
   .results{display:grid;gap:8px;margin-top:14px}
@@ -174,6 +180,7 @@
   <div class="card-h"><div class="ic">📊</div><h2>Výsledky kalkulace</h2></div>
   <div class="card-b">
     <div id="map"></div>
+    <div class="links" id="links" style="display:none"></div>
     <div class="results" id="results"><div class="empty">Zadejte trasu a klikněte na „Spočítat dopravu“.</div></div>
 
     <div id="quote" style="display:none">
@@ -287,6 +294,24 @@ function zoneParams(){
   const act=zones.filter(z=>z.on!==false&&w>=(z.minWeight||0)).map(z=>parsePoly(z.polygon||"")).filter(p=>p.length>=3);
   if(!act.length) return "";
   return "&avoid[areas]="+encodeURIComponent(act.map(p=>"polygon:"+p.map(a=>a.join(",")).join(";")).join("|"));
+}
+const extLinks=(p)=>({
+  gmaps:`https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}`,
+  sv:`https://www.google.com/maps?q&layer=c&cbll=${p.lat},${p.lng}`,
+  mapy:`https://mapy.cz/zakladni?x=${p.lng}&y=${p.lat}&z=17&source=coor&id=${p.lng},${p.lat}`,
+  pano:`https://mapy.cz/zakladni?x=${p.lng}&y=${p.lat}&z=17&pano=1&pid=0&source=coor&id=${p.lng},${p.lat}`,
+});
+const popupHtml=(p)=>{ const l=extLinks(p); return `<b>${esc(p.label)}</b><br><span style="color:#6b7280;font-size:11px">${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}</span><br>
+  <a href="${l.sv}" target="_blank" rel="noopener">Street View</a><a href="${l.gmaps}" target="_blank" rel="noopener">Google Maps</a><a href="${l.mapy}" target="_blank" rel="noopener">Mapy.cz</a><a href="${l.pano}" target="_blank" rel="noopener">Panorama</a>`; };
+function renderLinks(pts){
+  const d=pts[pts.length-1], o=pts[0], ld=extLinks(d), lo=extLinks(o);
+  $("links").innerHTML=`<span class="lbl">Místo vykládky:</span>
+    <a class="btn sm" href="${ld.sv}" target="_blank" rel="noopener">📷 Street View</a>
+    <a class="btn sm" href="${ld.gmaps}" target="_blank" rel="noopener">Google Maps</a>
+    <a class="btn sm" href="${ld.mapy}" target="_blank" rel="noopener">Mapy.cz</a>
+    <a class="btn sm" href="${ld.pano}" target="_blank" rel="noopener">Panorama Mapy.cz</a>
+    <span class="lbl" style="margin-left:10px">Start:</span><a class="btn sm" href="${lo.gmaps}" target="_blank" rel="noopener">Google Maps</a>`;
+  $("links").style.display="";
 }
 const NOTICE_CS={violatedBlockedRoad:"vjezd do zóny se zákazem – pouze jako dopravní obsluha k cíli",violatedVehicleRestriction:"trasa používá silnici zakázanou pro zadané vozidlo",violatedAvoidTollRoad:"nepodařilo se vyhnout zpoplatněnému úseku",violatedTurnRestriction:"zakázané odbočení",violatedAvoidUTurns:"otáčení na trase",violatedAvoidDifficultTurns:"obtížné odbočení"};
 const noticeText=n=>NOTICE_CS[n.code]||n.title||n.code;
@@ -415,8 +440,9 @@ async function calc(){
 
     pts.forEach((p,i)=>{
       const lbl=i===0?"A":i===pts.length-1?"B":String(i), bg=i===0?"#1f7a3a":i===pts.length-1?"#d1121b":"#1c1f23";
-      L.marker([p.lat,p.lng],{icon:L.divIcon({className:"",html:`<div class="marker-pin" style="background:${bg}">${lbl}</div>`,iconSize:[28,28],iconAnchor:[14,14]})}).bindPopup(p.label).addTo(drawn);
+      L.marker([p.lat,p.lng],{icon:L.divIcon({className:"",html:`<div class="marker-pin" style="background:${bg}">${lbl}</div>`,iconSize:[28,28],iconAnchor:[14,14]})}).bindPopup(popupHtml(p)).addTo(drawn);
     });
+    renderLinks(pts);
     lines=[]; let bounds=null;
     lastRoutes=j.routes.map((route,i)=>{
       const coords=route.sections.flatMap(s=>decodeFlex(s.polyline));
@@ -472,7 +498,7 @@ function quoteTSV(){
 function clearForm(){
   stopInputs().forEach(i=>{ i.value=""; delete i.dataset.lat; delete i.dataset.lng; delete i.dataset.text; });
   $("vias").innerHTML=""; $("hrQty").value=0; $("priceBranch").value=""; drawn.clearLayers(); lastRoutes=null;
-  $("results").innerHTML='<div class="empty">Zadejte trasu a klikněte na „Spočítat dopravu“.</div>'; $("quote").style.display="none"; setStatus(""); map.setView([49.8,15.5],7);
+  $("results").innerHTML='<div class="empty">Zadejte trasu a klikněte na „Spočítat dopravu“.</div>'; $("quote").style.display="none"; $("links").style.display="none"; setStatus(""); map.setView([49.8,15.5],7);
 }
 async function copyQuote(){
   if(!lastRoutes) return;
