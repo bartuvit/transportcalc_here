@@ -275,7 +275,7 @@ function saveMsg(ok,msg){ ["msgS","msgX"].forEach(id=>{ const e=$(id); if(e){ e.
 let storeTimer=null;
 function store(){ // uloží celé nastavení do Firestore (config/main)
   clearTimeout(storeTimer);
-  storeTimer=setTimeout(()=>{ db.collection("config").doc("main").set({settings,branches,vehicles,updatedAt:Date.now(),updatedBy:auth.currentUser?auth.currentUser.email:""})
+  storeTimer=setTimeout(()=>{ db.collection("config").doc("main").set({settings,branches,vehicles,updatedAt:Date.now(),updatedBy:auth.currentUser?auth.currentUser.email:""},{merge:true})
     .then(()=>saveMsg(true,"Uloženo pro všechny uživatele.")).catch(e=>{ saveMsg(false,"Uložení selhalo: "+e.message); alert("Uložení do databáze selhalo: "+e.message); }); },150);
 }
 async function doLogin(){ $("loginmsg").textContent=""; try{ await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()); }catch(e){ $("loginmsg").textContent="Přihlášení se nezdařilo: "+e.message; } }
@@ -441,11 +441,11 @@ function importAll(inp){
 const USAGE_KEY="dek_here_usage";
 const USVC=[["routing","Routing Truck",5000],["autosuggest","Autosuggest",5000],["geocode","Geocode & Reverse Geocode",30000],["tile","Raster Tile (mapa)",30000],["tileAdv","Advanced Raster Tile (omezení)",30000]];
 let usageOffset=null;
-async function loadOffset(){ try{ const d=await db.collection("usage_offset").doc("current").get(); usageOffset=d.exists?d.data():null; }catch(e){ usageOffset=null; } }
+async function loadOffset(){ try{ const d=await db.collection("config").doc("main").get(); usageOffset=(d.exists&&d.data().usageOffset)||null; }catch(e){ usageOffset=null; } }
 async function saveOffset(){
   const asOf=$("uo_asof").value; if(!asOf){ alert("Zadejte datum, ke kterému stav z HERE platí."); return; }
   const o={asOf,month:asOf.slice(0,7)}; USVC.forEach(([k])=>o[k]=+$("uo_"+k).value||0);
-  try{ await db.collection("usage_offset").doc("current").set(o); usageOffset=o; flash("msgUO","Uloženo."); renderUsage(); }catch(e){ alert(e.message); }
+  try{ await db.collection("config").doc("main").set({usageOffset:o},{merge:true}); usageOffset=o; flash("msgUO","Uloženo."); renderUsage(); }catch(e){ alert(e.message); }
 }
 async function renderUsage(){
   if(!auth.currentUser) return;
