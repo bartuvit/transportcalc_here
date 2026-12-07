@@ -212,11 +212,12 @@
   <div class="logo" style="margin:0 auto 10px">D</div>
   <div style="font-size:20px;font-weight:800">TransportCalc HERE</div>
   <p class="hint" style="margin:4px 0 18px;font-size:13px">Kalkulace dopravy je dostupná jen přihlášeným uživatelům.</p>
+  <button type="button" class="primary" style="width:100%;justify-content:center" onclick="doLoginGoogle()">Přihlásit se účtem Google</button>
+  <p class="hint" id="l_msg" style="min-height:16px;color:var(--red);font-weight:600;margin-top:8px"></p>
+  <details style="margin-top:6px"><summary class="hint" style="cursor:pointer">Přihlášení e-mailem a heslem</summary>
   <label>E-mail</label><input type="text" id="l_email" autocomplete="username" placeholder="jmeno@dek.cz">
   <label>Heslo</label><input type="password" id="l_pass" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()">
-  <button type="button" class="primary" style="margin-top:14px" onclick="doLogin()">Přihlásit se</button>
-  <p class="hint" id="l_msg" style="min-height:16px;color:var(--red);font-weight:600;margin-top:8px"></p>
-  <button type="button" class="btn" style="width:100%;justify-content:center" onclick="doLoginGoogle()">Přihlásit se účtem Google (správce)</button>
+  <button type="button" class="btn" style="width:100%;justify-content:center;margin-top:10px" onclick="doLogin()">Přihlásit se</button></details>
 </div></div>
 <header class="top">
   <div class="logo">D</div>
@@ -404,7 +405,12 @@ if(auth){ auth.onAuthStateChanged(u=>{
   if(!u){ document.body.classList.add("locked"); if(cfgUnsub){ cfgUnsub(); cfgUnsub=null; } branches=[]; vehicles=[]; renderBranches(); $("l_pass").value=""; return; }
   document.body.classList.remove("locked"); $("who").textContent=u.email||"";
   setTimeout(()=>{ if(map) map.invalidateSize(); },100);
-  cfgUnsub=db.collection("config").doc("main").onSnapshot(s=>{ if(s.exists) applyRemoteConfig(s.data()); else { const el=$("cfgsrc"); if(el) el.textContent="nastavení: v databázi zatím nic není"; } },e=>{ const el=$("cfgsrc"); if(el) el.textContent="nastavení: nelze načíst ("+e.code+")"; });
+  cfgUnsub=db.collection("config").doc("main").onSnapshot(s=>{ if(s.exists) applyRemoteConfig(s.data()); else { const el=$("cfgsrc"); if(el) el.textContent="nastavení: v databázi zatím nic není"; } },e=>{
+    const el=$("cfgsrc"); if(el) el.textContent="nastavení: nelze načíst ("+e.code+")";
+    if(e.code==="permission-denied"){ // účet není v seznamu povolených uživatelů
+      auth.signOut().then(()=>{ $("l_msg").textContent=`Účet ${u.email} nemá ke kalkulátoru přístup. Požádejte správce (${ADMIN_EMAIL}) o přidání.`; });
+    }
+  });
 }); } else { document.body.classList.remove("locked"); }
 
 // ----- vozidla -----

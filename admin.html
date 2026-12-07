@@ -94,6 +94,7 @@
     <a href="#/prices" data-sec="prices">Ceníky</a>
     <a href="#/usage" data-sec="usage">Využití API</a>
     <a href="#/settings" data-sec="settings">Nastavení</a>
+    <a href="#/users" data-sec="users">Uživatelé</a>
     <a href="#/backup" data-sec="backup">Záloha a import</a>
   </nav>
   <div class="back"><div id="who" style="font-size:12px;color:#9aa4b2;margin-bottom:8px"></div><a href="index.html">← Zpět do kalkulátoru</a> · <a href="#" onclick="doLogout();return false">Odhlásit</a></div>
@@ -167,6 +168,19 @@
         <div><label class="check" style="margin:0 0 9px"><input type="checkbox" id="fuelOn"> palivový příplatek zapnutý</label></div>
       </div>
       <div class="tools"><button class="primary" onclick="saveSettings()">Uložit</button><span class="msg" id="msgS"></span></div>
+    </div>
+  </section>
+
+  <section class="sec" id="sec-users">
+    <div class="desc"><span>Kdo smí používat kalkulátor. Uživatel se přihlásí svým Google účtem (Gmail); přístup dostane jen e-mail uvedený v tomto seznamu. Administrace je vždy jen pro správce.</span></div>
+    <div class="card">
+      <div class="grid" style="grid-template-columns:2fr 2fr auto;align-items:end">
+        <div><label style="margin-top:0">E-mail (Google účet)</label><input type="email" id="u_email" placeholder="jmeno.prijmeni.dek@gmail.com"></div>
+        <div><label style="margin-top:0">Jméno / poznámka</label><input type="text" id="u_name" placeholder="např. dispečer Brno"></div>
+        <div><button class="primary" onclick="addUser()">Přidat</button></div>
+      </div>
+      <div class="msg" id="msgUs" style="margin-top:6px"></div>
+      <table style="margin-top:14px"><thead><tr><th>E-mail</th><th>Jméno / poznámka</th><th>Přidán</th><th></th></tr></thead><tbody id="users"></tbody></table>
     </div>
   </section>
 
@@ -290,7 +304,7 @@ auth.onAuthStateChanged(async u=>{
       else { alert("V databázi zatím není žádné nastavení. Nahrajte ho přes Záloha a import."); }
       configLoaded=true;
     }catch(e){ alert("Načtení nastavení z databáze selhalo: "+e.message); }
-    $("fuelRate").value=settings.fuelRate; $("fuelOn").checked=!!settings.fuelOn; renderBranches(); renderVehicles(); renderUsage();
+    $("fuelRate").value=settings.fuelRate; $("fuelOn").checked=!!settings.fuelOn; renderBranches(); renderVehicles(); renderUsage(); renderUsers();
   }
 });
 const $=id=>document.getElementById(id);
@@ -470,8 +484,23 @@ async function resetUsage(){ if(!confirm("Vynulovat počítadlo dotazů (pro vš
   try{ const q=await db.collection("usage").get(); const b=db.batch(); q.forEach(d=>b.delete(d.ref)); await b.commit(); }catch(e){ alert(e.message); } renderUsage(); flash("msgU","Vynulováno."); }
 window.addEventListener("hashchange",renderUsage);
 
+// ----- uživatelé (kolekce users/{email}) -----
+async function renderUsers(){
+  if(!auth.currentUser||!location.hash.includes("users")) return;
+  let rows=[]; try{ const q=await db.collection("users").get(); q.forEach(d=>rows.push({email:d.id,...d.data()})); }catch(e){ $("users").innerHTML=`<tr><td colspan="4" class="hint">Nelze načíst: ${esc(e.message)}</td></tr>`; return; }
+  rows.sort((x,y)=>x.email.localeCompare(y.email));
+  $("users").innerHTML=rows.map(u=>`<tr><td class="code">${esc(u.email)}${u.email===ADMIN_EMAIL?' <span class="perm">správce</span>':""}</td><td>${esc(u.name||"")}</td><td class="hint">${u.addedAt?new Date(u.addedAt).toLocaleDateString("cs-CZ"):""}</td><td style="text-align:right">${u.email===ADMIN_EMAIL?"":`<button class="btn danger" onclick="delUser('${esc(u.email)}')">Odebrat</button>`}</td></tr>`).join("")||'<tr><td colspan="4" class="hint">Zatím žádní uživatelé.</td></tr>';
+}
+async function addUser(email,name){
+  email=(email||$("u_email").value).trim().toLowerCase(); name=name!==undefined?name:$("u_name").value.trim();
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){ alert("Zadejte platný e-mail."); return; }
+  try{ await db.collection("users").doc(email).set({name,addedAt:Date.now(),addedBy:auth.currentUser.email},{merge:true}); $("u_email").value=""; $("u_name").value=""; flash("msgUs","Přidán "+email); renderUsers(); }catch(e){ alert("Uložení selhalo: "+e.message); }
+}
+async function delUser(email){ if(!confirm(`Odebrat přístup pro ${email}?`)) return; try{ await db.collection("users").doc(email).delete(); renderUsers(); }catch(e){ alert(e.message); } }
+window.addEventListener("hashchange",renderUsers);
+
 // ----- navigace sekcí (#/branches, #/vehicles, #/settings, #/backup) -----
-const TITLES={branches:"Pobočky",vehicles:"Vozidla",prices:"Ceníky",usage:"Využití API",settings:"Nastavení",backup:"Záloha a import"};
+const TITLES={branches:"Pobočky",vehicles:"Vozidla",prices:"Ceníky",usage:"Využití API",settings:"Nastavení",users:"Uživatelé",backup:"Záloha a import"};
 function showSec(){ const s=(location.hash.replace("#/","")||"branches"); const k=TITLES[s]?s:"branches";
   document.querySelectorAll(".sec").forEach(e=>e.classList.toggle("on",e.id==="sec-"+k));
   document.querySelectorAll("aside nav a").forEach(a=>a.classList.toggle("on",a.dataset.sec===k));
