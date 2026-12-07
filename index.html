@@ -251,7 +251,7 @@
     <h3 class="sec">Vozidlo</h3>
     <label>Zvolte vozidlo</label>
     <div class="vavail" id="vavail"></div>
-    <label class="check perm" id="permRow" style="display:none"><input type="checkbox" id="permit" checked> <b>🅿 Povolení vjezdu do Prahy</b> – pobočka <span id="permBranch"></span> má povolení, trasy v Praze se počítají jako do 12 t (mosty se ověří s plnou hmotností)</label>
+    <input type="checkbox" id="permit" checked hidden><span id="permRow" hidden><span id="permBranch"></span></span>
     <div class="seg" id="presets"></div>
     <div class="vsum" id="vsum"></div>
     <div id="vfields" style="display:none">
@@ -807,7 +807,7 @@ async function checkPermitRoute(dir,route,from,to,fullW){
       });
     })));
     permitInfo.checks.push({dir,bad:[...new Set(bad)],zone:[...new Set(zone)]});
-  }catch(e){ permitInfo.checks.push({dir,error:e.message}); }
+  }catch(e){ permitInfo.checks.push({dir,bad:[],zone:[],error:e.message}); }
 }
 function renderResults(){
   const rt=lastRoutes[selRoute], rt2=$("roundTrip").checked?(returnRoute||{len:rt.len,dur:rt.dur}):null;
@@ -820,9 +820,7 @@ function renderResults(){
       <div class="stat"><small>Odhadovaný čas${rt2?" (tam i zpět)":""}</small><b>${fmtTime(dur)}</b></div>
     </div>
     ${notices.length?`<div class="notice">⚠ ${notices.join("; ")}</div>`:""}
-    ${permitInfo?permitInfo.checks.map(c=>c.error?`<div class="permnote bad">🅿 ${c.dir}: trasa počítána s povolením vjezdu do Prahy (do 12 t), kontrolu plnou hmotností se nepodařilo provést.</div>`
-      :c.bad.length?`<div class="permnote bad">🅿 ${c.dir}: trasa počítána s povolením vjezdu do Prahy (do 12 t), <b>ale s plnou hmotností ${(+$("weight").value/1000).toLocaleString("cs")} t porušuje limit</b>: ${esc(c.bad.join("; "))}. Ověřte průjezdnost.</div>`
-      :`<div class="permnote">🅿 ${c.dir}: trasa počítána s povolením vjezdu do Prahy (do 12 t). Kontrola s plnou hmotností: ${c.zone.length?"pouze zóna 12 t ("+esc(c.zone.join(", "))+")":"bez omezení"}, mosty a podjezdy v pořádku.</div>`).join(""):""}
+    ${permitInfo?permitInfo.checks.filter(c=>c.bad.length).map(c=>`<div class="permnote bad">⛔ ${c.dir}: auto tam nezajede – na trase je zákaz / limit pro vozidlo ${(+$("weight").value/1000).toLocaleString("cs")} t: ${esc(c.bad.join("; "))}. Ověřte průjezdnost nebo zvolte jiné vozidlo.</div>`).join(""):""}
     <div class="alts">${lastRoutes.map((r,i)=>`<button type="button" class="${i===selRoute?"on":""}" style="--c:${COLORS[i]||"#888"}" onclick="selectRoute(${i})"><i></i>${i===0?"hlavní trasa":"alternativa "+i} · ${fmtKm(r.len)} tam · ${fmtTime(r.dur)}</button>`).join("")}</div>`;
   renderQuote();
 }
