@@ -424,10 +424,12 @@ function renderPresets(){
   const av=$("vavail");
   if(b){ av.innerHTML=`<b>${esc(b.name.replace(/^Stavebniny DEK /,""))}</b> nabízí: <b>${avail.map(v=>esc(v.name)).join(", ")||"–"}</b>`+(missing.length?`<span class="miss"> · nenabízí: ${missing.map(v=>esc(v.name)).join(", ")}</span>`:"")+(b.external?`<span class="miss"> · pouze externí dopravce</span>`:""); av.style.display=""; }
   else { av.innerHTML="Vyberte pobočku ve startu trasy - nabídka vozidel se přizpůsobí jejímu ceníku."; av.style.display=""; }
+  // při změně pobočky (nebo na začátku) je vždy přednastavené výchozí vozidlo (Auto s HR), pokud ho pobočka nabízí
+  const bid=b?b.id:""; const cur=vehicles.find(v=>v.id===preset);
   let keep=preset;
-  const cur=vehicles.find(v=>v.id===preset);
-  if(!keep||(cur&&!branchOffers(b,cur))){ const first=vehicles.find(v=>v.def&&branchOffers(b,v))||vehicles.find(v=>branchOffers(b,v)); keep=first?first.id:"custom"; }
-  applyPreset(keep);
+  if(bid!==lastPresetBranch||!keep||(cur&&!branchOffers(b,cur))){
+    const def=vehicles.find(v=>(v.default||v.def||/auto s hr/i.test(v.name))&&branchOffers(b,v))||vehicles.find(v=>branchOffers(b,v)); keep=def?def.id:"custom"; }
+  lastPresetBranch=bid; applyPreset(keep);
 }
 function applyPreset(p){
   preset=p;
@@ -454,7 +456,7 @@ const hasPermit=b=>!!b&&(b.praguePermit!==undefined?!!b.praguePermit:PERMIT_DEFA
 // hranice Prahy (zjednodušený polygon) – rozhoduje, zda se uplatní režim povolení
 const PRAGUE=[[50.16,14.31],[50.175,14.42],[50.17,14.53],[50.14,14.62],[50.10,14.70],[50.05,14.70],[50.02,14.63],[50.00,14.58],[49.998,14.50],[49.995,14.44],[49.94,14.40],[49.96,14.33],[49.99,14.27],[50.03,14.26],[50.06,14.24],[50.10,14.23],[50.14,14.27]];
 function inPrague(lat,lng){ let ins=false; for(let i=0,j=PRAGUE.length-1;i<PRAGUE.length;j=i++){ const [yi,xi]=PRAGUE[i],[yj,xj]=PRAGUE[j]; if(((yi>lat)!==(yj>lat))&&(lng<(xj-xi)*(lat-yi)/(yj-yi)+xi)) ins=!ins; } return ins; }
-let permitInfo=null;
+let permitInfo=null, lastPresetBranch=null;
 function originBranch(){
   const o=$("origin"), v=o.value.trim().toLowerCase(); if(!v) return null;
   return branches.find(b=>b.id===o.dataset.branchId) || branches.find(b=>b.name.toLowerCase()===v||String(b.id).toLowerCase()===v) || null;
