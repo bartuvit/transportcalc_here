@@ -1,0 +1,840 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Ccircle cx=%2732%27 cy=%2732%27 r=%2732%27 fill=%27%23e3000f%27/%3E%3Ctext x=%2732%27 y=%2744%27 font-family=%27Arial%27 font-weight=%27800%27 font-size=%2736%27 fill=%27white%27 text-anchor=%27middle%27%3ED%3C/text%3E%3C/svg%3E">
+<title>TransportCalc HERE – kalkulace dopravy</title>
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  body.locked header.top,body.locked main{display:none}
+  .lock{display:none;position:fixed;inset:0;background:var(--bg);z-index:3000;place-items:center;padding:16px}
+  body.locked .lock{display:grid}
+  .lockbox{background:#fff;border:1px solid var(--line);border-radius:12px;padding:28px 28px 22px;width:min(400px,100%);text-align:center;box-shadow:0 10px 30px rgba(16,24,40,.08)}
+  .lockbox label{text-align:left}
+  :root{--bg:#f5f6f8;--panel:#fff;--ink:#1f2328;--muted:#6b7280;--line:#e2e5ea;--line2:#eef0f3;--red:#e3000f;--red-dark:#b8000c;--ok:#1f7a3a;--warn:#b4610a;--field:#f8f9fb;--radius:8px}
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%}
+  body{font-family:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;font-size:14px;color:var(--ink);background:var(--bg)}
+  header.top{background:#fff;border-bottom:1px solid var(--line);padding:10px 20px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:1500}
+  .logo{width:40px;height:40px;border-radius:50%;background:var(--red);color:#fff;font-weight:800;font-size:18px;display:grid;place-items:center;flex:none}
+  .brand{line-height:1.15}
+  .brand b{font-size:17px;font-weight:700;display:block}
+  .brand small{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
+  .ver{display:inline-block;margin-left:6px;font-size:10px;letter-spacing:0;text-transform:none;background:var(--line2);color:var(--muted);padding:1px 7px;border-radius:999px;vertical-align:middle;font-weight:500}
+  header.top .spacer{flex:1}
+  .btn{font:inherit;font-size:13px;font-weight:500;padding:7px 12px;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:6px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+  .btn:hover{background:var(--field)}
+  .btn.danger{color:var(--red);border-color:#f3c3c6}
+  .btn.danger:hover{background:#fff4f4}
+  .btn.sm{padding:5px 9px;font-size:12px}
+  main{max-width:none;margin:0;padding:18px 18px 40px;display:grid;grid-template-columns:1fr;gap:16px;align-items:start}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 1px 2px rgba(16,24,40,.04)}
+  .card-h{display:flex;align-items:center;gap:12px;padding:16px 20px;border-bottom:1px solid var(--line)}
+  .card-h .ic{width:30px;height:30px;border-radius:8px;background:var(--line2);display:grid;place-items:center;font-size:15px}
+  .card-h h2{margin:0;font-size:15px;font-weight:700;flex:1}
+  .card-b{padding:18px 20px 20px}
+  h3.sec{font-size:14px;font-weight:700;margin:22px 0 12px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+  h3.sec:first-child{margin-top:0}
+  label{display:block;font-size:12px;font-weight:500;color:#374151;margin:10px 0 5px}
+  label .req{color:var(--red)}
+  label .soft{color:var(--muted);font-weight:400}
+  input[type=text],input[type=number],select{width:100%;font:inherit;padding:9px 11px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink)}
+  input:disabled,select:disabled{background:var(--field);color:var(--muted)}
+  #priceInfo.warn{color:var(--warn);font-weight:600}
+  #rate:disabled,#minPrice:disabled,#hrPrice:disabled{color:var(--ink);font-weight:600;background:#fff}
+  .seg button:disabled{opacity:.35;cursor:not-allowed}
+  input:focus,select:focus{outline:2px solid rgba(227,0,15,.25);outline-offset:0;border-color:var(--red)}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px}
+  .card.narrow{max-width:820px;width:100%;margin:0 auto}
+  .form3{display:block}
+  .form3>div+div h3.sec{margin-top:24px}
+  .check{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:400;color:var(--ink);margin-top:10px}
+  .check input{width:auto;accent-color:var(--red)}
+  .hint{font-size:12px;color:var(--muted);margin:6px 0 0}
+  .primary{width:100%;font:inherit;font-weight:600;font-size:15px;padding:13px;border:0;border-radius:8px;background:var(--red);color:#fff;cursor:pointer;margin-top:18px}
+  .primary:hover{background:var(--red-dark)} .primary:disabled{opacity:.6;cursor:wait}
+  .primary.inline{width:auto;margin:0;padding:8px 16px;font-size:13px}
+  .seg{display:flex;background:var(--line2);padding:3px;border-radius:8px;gap:3px;flex-wrap:wrap}
+  .seg button{flex:1;font:inherit;font-size:13px;font-weight:500;padding:9px 12px;border:0;background:transparent;color:var(--muted);border-radius:6px;cursor:pointer;white-space:nowrap}
+  .seg button.on{background:#fff;color:var(--red);box-shadow:0 1px 2px rgba(16,24,40,.12)}
+  .modal{position:fixed;inset:0;background:rgba(17,24,39,.5);display:none;place-items:center;z-index:2000;padding:16px}
+  .modal.open{display:grid}
+  .dlg{background:#fff;width:min(560px,100%);max-height:92vh;overflow:auto;border-radius:12px;padding:22px 24px;box-shadow:0 20px 50px rgba(0,0,0,.3)}
+  .dlg h3{margin:0 0 4px;font-size:17px;font-weight:700}
+  .dlg .actions{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}
+  .geo{font-size:11px;color:var(--muted);margin-top:5px;min-height:14px}
+  .msg{font-size:12px;color:var(--ok);min-height:16px}
+  @media (max-width:600px){.row,.row3{grid-template-columns:1fr}}
+
+  /* trasa */
+  .stops{display:flex;flex-direction:column;gap:8px}
+  .stop{display:flex;gap:8px;align-items:center}
+  .stop>span{width:26px;height:26px;border-radius:50%;background:var(--ink);color:#fff;font-size:12px;font-weight:700;display:grid;place-items:center;flex:none}
+  .stop>span.a{background:var(--ok)} .stop>span.b{background:var(--red)}
+  .inwrap{position:relative;flex:1}
+  .inwrap input{padding-left:34px}
+  .inwrap::before{content:"🔍";position:absolute;left:10px;top:50%;transform:translateY(-50%);font-size:13px;opacity:.7;pointer-events:none}
+  .stop button{flex:none;border:1px solid var(--line);background:#fff;border-radius:6px;width:32px;height:36px;cursor:pointer;color:var(--muted)}
+  .stop button.mv{font-size:10px}
+  .stop button:hover{color:var(--ink);background:var(--field)}
+  .sugg{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:1000;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px rgba(16,24,40,.14);max-height:280px;overflow:auto;display:none}
+  .sugg div{padding:8px 12px;cursor:pointer;font-size:13px;border-top:1px solid var(--line2)}
+  .sugg div:first-child{border-top:0}
+  .sugg div:hover,.sugg div.sel{background:var(--field)}
+  .sugg div small{display:block;color:var(--muted);font-size:11px}
+  .sugg div.br{border-left:3px solid var(--red);display:flex;align-items:center;gap:8px}
+  .sugg div .st{flex:1;min-width:0;font-weight:600;font-size:14px}
+  .sugg div .st small{font-weight:400}
+  .sugg div.none{color:var(--muted);cursor:default}
+  .tbadge{display:inline-block;font-size:10px;font-weight:600;padding:1px 6px;border-radius:999px;margin-left:8px;vertical-align:middle}
+  .tbadge.ok{background:#e3f3e8;color:var(--ok)} .tbadge.warn{background:#fff3e0;color:var(--warn)}
+  .addrwarn{font-size:11px;color:var(--warn);font-weight:600;margin-top:3px}
+  .sugg .fav{flex:none;border:0;background:none;font-size:18px;line-height:1;color:#c9ccd1;cursor:pointer;padding:2px 6px;border-radius:4px}
+  .sugg .fav:hover{color:#e0a800;background:#fff8e1}
+  .sugg .fav.on{color:#e0a800}
+  .stoptools{display:flex;justify-content:space-between;gap:10px;margin-top:8px}
+  .linkbtn{background:none;border:0;color:var(--red);font:inherit;font-size:12px;font-weight:500;cursor:pointer;padding:4px 0}
+  .linkbtn:hover{text-decoration:underline}
+  .vsum{font-size:12px;color:var(--muted);margin-top:8px}
+  .pickbtn{width:100%;margin-top:10px;font:inherit;font-size:13px;font-weight:600;padding:11px;border:1px dashed var(--line);background:var(--field);color:var(--ink);border-radius:8px;cursor:pointer}
+  .pickbtn:hover{border-color:var(--ink)}
+  .pickbtn.active{border-style:solid;border-color:var(--red);background:#fff6f6;color:var(--red)}
+  .pickbtn.attn{border:2px solid var(--red);background:var(--red);color:#fff;animation:attn 1.2s ease-in-out 3}
+  @keyframes attn{0%,100%{box-shadow:0 0 0 0 rgba(227,0,15,.5)}50%{box-shadow:0 0 0 8px rgba(227,0,15,0)}}
+  .pickhint{text-align:right;margin-top:2px}
+  #map.picking{cursor:crosshair;outline:3px solid var(--red)}
+  .mapwrap{position:relative}
+  .mapcover{position:absolute;inset:0;z-index:700;display:grid;place-items:center;background:var(--line2);border-radius:8px;color:var(--muted);text-align:center;font-size:14px;line-height:2}
+  .ctrlhint{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);background:rgba(31,35,40,.85);color:#fff;font-weight:500;font-size:13px;padding:7px 14px;border-radius:999px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:800;white-space:nowrap}
+  .ctrlhint.on{opacity:1}
+  .pickbar{display:none;align-items:center;gap:12px;background:#fff6f6;border:1px solid #f3c3c6;color:var(--red);font-weight:600;padding:10px 14px;border-radius:8px;margin-bottom:10px}
+  .pickbar.on{display:flex}
+  .vavail{font-size:12px;color:var(--ink);margin:0 0 8px;padding:7px 10px;background:var(--field);border-radius:6px;border:1px solid var(--line)}
+  .vavail .miss{color:var(--muted)}
+  .pct{display:inline-block;background:var(--red);color:#fff;font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;margin-left:4px}
+  .seg button.on .pct{background:var(--red)}
+  .surch{margin-top:6px;background:#fff6f6;border:1px solid #f3c3c6;color:var(--red);font-weight:600;padding:6px 10px;border-radius:6px;font-size:12px}
+  .surch.inline{display:inline-block;margin:4px 0 0}
+  .hrbox{background:#fff6f6;border:1px solid #f3c3c6;border-radius:8px;padding:6px 12px 12px}
+  .hrbox label{color:var(--red);font-weight:600;margin-top:4px}
+  .hrbox input{border:2px solid var(--red);font-size:18px;font-weight:700;padding:8px 11px}
+  /* výsledky */
+  #map{height:460px;border-radius:8px;border:1px solid var(--line);background:var(--line2)}
+  @media (max-width:960px){#map{height:50vh}}
+  .top{display:grid;grid-template-columns:1fr;gap:18px;align-items:start}
+  .results{display:block;margin-bottom:18px}
+  .qtools{grid-column:1/-1}
+  .qtools{margin-top:0;flex-direction:row;align-items:center;gap:14px}
+  .copybtn{padding:16px 28px;font-size:16px}
+  #map{height:680px}
+  .card.mapcard{max-width:1400px;width:100%;margin:0 auto}
+  .mapwrap.big #map{height:calc(100vh - 100px);min-height:680px}
+  .links{margin:0 0 12px}
+  .links{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center}
+  .links .lbl{font-size:12px;color:var(--muted);margin-right:4px}
+  .leaflet-popup-content{font:13px "Inter",sans-serif;margin:10px 12px}
+  .leaflet-popup-content a{color:var(--red);font-weight:500;margin-right:8px;white-space:nowrap}
+  .leaflet-control-layers{font:12px "Inter",sans-serif;border-radius:8px!important;box-shadow:0 1px 4px rgba(0,0,0,.2)!important}
+  .leaflet-control-layers label{margin:2px 0}
+  .legend{background:#fff;border-radius:8px;box-shadow:0 1px 4px rgba(0,0,0,.25);font:12px "Inter",sans-serif;color:var(--ink);max-width:300px}
+  .legend .lg-h{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;font-weight:700;cursor:pointer;user-select:none}
+  .legend .lg-b{display:none;padding:0 12px 10px;border-top:1px solid var(--line)}
+  .legend.open .lg-b{display:block}
+  .legend .lg-row{display:flex;align-items:center;gap:10px;padding:5px 0;border-bottom:1px solid var(--line2)}
+  .legend .lg-row:last-child{border-bottom:0}
+  .legend .lg-row span{flex:1;line-height:1.3}
+  .legend .lg-row small{display:block;color:var(--muted)}
+  .sg{flex:none;width:34px;height:34px;border-radius:50%;background:#fff;border:4px solid #d9281c;display:grid;place-items:center;font-size:10px;font-weight:800;color:#111;box-shadow:0 0 0 1px #fff;letter-spacing:-.02em}
+  .sg.ban{position:relative;overflow:hidden}
+  .sg.ban::after{content:"";position:absolute;left:-4px;right:-4px;top:50%;height:4px;background:#d9281c;transform:rotate(-45deg)}
+  .sg.hz{border-radius:4px;border-color:#e67e00;background:#ffb300;font-size:9px}
+  .sg.grey{border-color:#9aa0a6;color:#777;opacity:.7}
+  .sg.zone{border-radius:4px;border-color:#2e7d32;background:#dff3e2;color:#1b5e20;font-size:9px}
+  .ln{flex:none;width:34px;height:0;border-top:4px solid #7b4fb3;border-radius:2px}
+  .ln.grey{border-color:#b7b7b7}
+  .ln.pref{border-color:#2e9e5b}
+  .pkg{position:absolute;right:-8px;top:-8px;width:14px;height:14px;background:#2e9e5b;border:2px solid #fff;border-radius:3px;box-shadow:0 0 0 1px #2e9e5b}
+  #status{min-height:18px;font-size:12px;color:var(--muted);margin:10px 0 0}
+  #status.err{color:var(--red)}
+  .results{display:grid;gap:8px}
+  .res{border:1px solid var(--line);border-left:4px solid var(--c);border-radius:8px;padding:10px 14px;cursor:pointer;background:#fff}
+  .res.on{background:#fff6f6;border-color:var(--c)}
+  .res .big{font-size:22px;font-weight:700;line-height:1.1}
+  .res .big small{font-size:13px;font-weight:400;color:var(--muted);margin-left:8px}
+  .res .meta{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:4px}
+  .res .meta b{color:var(--ink);font-weight:600}
+  .notice{font-size:11px;color:var(--warn);margin-top:6px}
+  .sechead{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin:0 0 10px;display:flex;justify-content:space-between;align-items:center}
+  .sechead a{font-size:12px;text-transform:none;letter-spacing:0;color:#2d6cdf;font-weight:500;cursor:pointer}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:6px}
+  .stat small{display:block;font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
+  .stat b{font-size:24px;font-weight:700;letter-spacing:-.01em}
+  .stat b.red{color:var(--red)}
+  .alts{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 18px}
+  .alts button{font:inherit;font-size:12px;padding:6px 12px;border:1px solid var(--line);background:#fff;border-radius:999px;cursor:pointer;color:var(--ink)}
+  .alts button.on{border-color:var(--c);background:#fff6f6;color:var(--red);font-weight:600}
+  .alts button i{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--c);margin-right:6px;vertical-align:-1px}
+  .pricebox{border:1px solid var(--line);border-radius:10px;padding:6px 16px;background:#fff}
+  .pline{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:10px 0;border-bottom:1px solid var(--line2);font-size:14px}
+  .pline span:first-child{color:var(--ink)}
+  .pline .d{color:var(--muted);font-size:12px;margin-left:6px}
+  .pline.sub{font-weight:700;border-top:2px solid var(--line);border-bottom:0}
+  .pline.final{border-top:1px solid var(--line);border-bottom:0;padding-top:14px;font-size:17px;font-weight:700}
+  .pline.final .fin{text-align:right}
+  .pline.final .fin small{display:block;font-size:13px;color:var(--muted);font-weight:600}
+  .pline.final .fin b{display:block;font-size:26px;color:var(--red);font-weight:800;letter-spacing:-.01em}
+  table.q{width:100%;border-collapse:collapse;font-size:13px;margin-top:4px}
+  table.q th{text-align:left;color:var(--muted);font-weight:500;padding:6px 8px;border-bottom:1px solid var(--line);font-size:12px}
+  table.q td{padding:8px;border-bottom:1px solid var(--line2)}
+  table.q td.n,table.q th.n{text-align:right;white-space:nowrap}
+  table.q tr.tot td{font-weight:700;border-top:2px solid var(--ink);border-bottom:0;font-size:14px}
+  .qtools{display:flex;gap:12px;align-items:center;margin-top:14px;flex-wrap:wrap}
+  .copybtn{font:inherit;font-weight:700;font-size:15px;padding:13px 22px;border:0;border-radius:8px;background:var(--red);color:#fff;cursor:pointer;display:inline-flex;align-items:center;gap:8px;box-shadow:0 2px 6px rgba(227,0,15,.3)}
+  .copybtn:hover{background:var(--red-dark)}
+  .copybtn.done{background:var(--ok);box-shadow:none}
+  .copied{color:var(--ok);font-size:13px;font-weight:500}
+  details{margin-top:14px;font-size:12px;color:var(--muted)}
+  details summary{cursor:pointer}
+  pre{background:var(--field);border:1px solid var(--line);padding:8px;border-radius:6px;white-space:pre-wrap;word-break:break-all;font-size:11px;max-height:260px;overflow:auto;color:var(--ink)}
+  .marker-pin{width:28px;height:28px;border-radius:50%;color:#fff;font-weight:700;font-size:12px;display:grid;place-items:center;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+  .empty{font-size:13px;color:var(--muted);text-align:center;padding:26px 10px}
+</style>
+</head>
+<body class="locked">
+<div class="lock" id="lock"><div class="lockbox">
+  <div class="logo" style="margin:0 auto 10px">D</div>
+  <div style="font-size:20px;font-weight:800">TransportCalc HERE</div>
+  <p class="hint" style="margin:4px 0 18px;font-size:13px">Kalkulace dopravy je dostupná jen přihlášeným uživatelům.</p>
+  <label>E-mail</label><input type="text" id="l_email" autocomplete="username" placeholder="jmeno@dek.cz">
+  <label>Heslo</label><input type="password" id="l_pass" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()">
+  <button type="button" class="primary" style="margin-top:14px" onclick="doLogin()">Přihlásit se</button>
+  <p class="hint" id="l_msg" style="min-height:16px;color:var(--red);font-weight:600;margin-top:8px"></p>
+  <button type="button" class="btn" style="width:100%;justify-content:center" onclick="doLoginGoogle()">Přihlásit se účtem Google (správce)</button>
+</div></div>
+<header class="top">
+  <div class="logo">D</div>
+  <div class="brand"><b>TransportCalc HERE</b><small>Kalkulace dopravy <span class="ver">test</span> <span class="ver" id="cfgsrc">nastavení: načítám…</span></small></div>
+  <div class="spacer"></div>
+  <span class="hint" id="who" style="margin:0 10px 0 0"></span>
+  <a class="btn" href="admin.html">⚙ Administrace</a>
+  <button type="button" class="btn" onclick="doLogout()">Odhlásit</button>
+</header>
+<main>
+
+<div class="card narrow">
+  <div class="card-h"><div class="ic">📦</div><h2>Zadání objednávky</h2><button type="button" class="btn sm danger" onclick="clearForm()">🗑 Vymazat data</button></div>
+  <div class="card-b">
+
+    <div class="form3">
+    <div>
+    <h3 class="sec">Trasa</h3>
+    <div class="stops" id="stops">
+      <div class="stop"><span class="a">A</span><div class="inwrap"><input type="text" id="origin" placeholder="Pobočka (název nebo kód, např. P170) nebo adresa…" autocomplete="off"><div class="sugg"></div></div><button type="button" class="mv" title="Posunout dolů" onclick="moveStop(this,1)">▼</button></div>
+      <div id="vias" class="stops"></div>
+      <div class="stop"><span class="b">B</span><div class="inwrap"><input type="text" id="dest" placeholder="Cíl cesty – ulice, město, PSČ nebo souřadnice…" autocomplete="off"><div class="sugg"></div></div><button type="button" class="mv" title="Posunout nahoru" onclick="moveStop(this,-1)">▲</button></div>
+    </div>
+    <div class="stoptools">
+      <button type="button" class="linkbtn" onclick="addVia()">+ přidat průjezdní bod</button>
+      <button type="button" class="linkbtn" onclick="reverseRoute()" title="Prohodit odkud a kam, průjezdní body v opačném pořadí">⇅ obrátit trasu</button>
+    </div>
+    <button type="button" class="pickbtn" id="pickBtn" onclick="pickOnMap('dest')">🗺️ Vybrat a potvrdit přesnou polohu cíle na mapě</button>
+
+    </div>
+    <div>
+    <h3 class="sec">Vozidlo</h3>
+    <label>Zvolte vozidlo</label>
+    <div class="vavail" id="vavail"></div>
+    <div class="seg" id="presets"></div>
+    <div class="vsum" id="vsum"></div>
+    <div id="vfields" style="display:none">
+      <div class="row3">
+        <div><label>Celková hmotnost (kg)</label><input type="number" id="weight"></div>
+        <div><label>Výška (cm)</label><input type="number" id="height"></div>
+        <div><label>Šířka (cm)</label><input type="number" id="width"></div>
+      </div>
+      <div class="row3">
+        <div><label>Délka (cm)</label><input type="number" id="length"></div>
+        <div><label>Počet náprav</label><input type="number" id="axles"></div>
+        <div><label>Typ</label><select id="vtype"><option value="straightTruck">sólo</option><option value="tractor">tahač</option></select></div>
+      </div>
+    </div>
+    <div class="row">
+      <label class="check"><input type="checkbox" id="avoidToll"> vyhnout se zpoplatněným úsekům</label>
+      <label class="check"><input type="checkbox" id="alts" checked> zobrazit alternativní trasy</label>
+    </div>
+
+    </div>
+    <div>
+    <h3 class="sec">Ceník</h3>
+    <label>Ceník podle pobočky a vozidla <span class="soft">(podle pobočky ve startu trasy a zvoleného vozidla)</span></label>
+    <input type="text" id="priceInfo" disabled>
+    <div class="row3">
+      <div><label>Sazba Kč/km</label><input type="number" id="rate" value="40" step="0.5"></div>
+      <div><label>Paušál (min. cena) Kč</label><input type="number" id="minPrice" value="1500" step="50"></div>
+      <div><label>Vykládka HR Kč/skl</label><input type="number" id="hrPrice" value="150" step="10"></div>
+    </div>
+    <div class="row">
+      <div class="hrbox" id="hrQtyBox"><label>Počet skládání HR <span class="soft">(manipulace hydraulickou rukou)</span></label><input type="number" id="hrQty" value="0" min="0" step="1"></div>
+      <div><label>Palivový příplatek <span class="soft">(hromadně, viz Administrace)</span></label><input type="text" id="fuelInfo" disabled></div>
+    </div>
+    <label class="check"><input type="checkbox" id="roundTrip" checked> počítat i cestu zpět (B → A, samostatná trasa)</label>
+
+    </div>
+    </div>
+    <button class="primary" id="go" onclick="calc()">▶ Spočítat dopravu</button>
+    <div id="status"></div>
+  </div>
+</div>
+
+<div class="card narrow">
+  <div class="card-h"><div class="ic">📊</div><h2>Výsledky kalkulace</h2></div>
+  <div class="card-b">
+    <div class="top">
+      <div class="results" id="results"><div class="empty">Zadejte trasu a klikněte na „Spočítat dopravu“.</div></div>
+      <div id="quote" style="display:none">
+        <div class="sechead">💰 Kalkulace ceny</div>
+        <div class="pricebox">
+          <div id="qlines"></div>
+          <div class="pline sub"><span>Základní cena dopravy</span><b id="qbase"></b></div>
+          <div class="pline final"><span>Cena dopravy pro zákazníka</span><span class="fin"><small id="qnet"></small><b id="qgross"></b></span></div>
+        </div>
+        <p class="hint" id="qnote"></p>
+      </div>
+      <div class="qtools" id="qtools" style="display:none">
+        <button type="button" class="copybtn" id="copyBtn" onclick="copyQuote()">📋 Kopírovat kalkulaci do schránky</button>
+        <span class="copied" id="copied"></span>
+      </div>
+    </div>
+    <details><summary>Poslední požadavek a odpověď HERE API</summary><pre id="req"></pre><pre id="raw"></pre></details>
+  </div>
+</div>
+
+<div class="card mapcard">
+  <div class="card-h"><div class="ic">🗺️</div><h2>Mapa trasy</h2></div>
+  <div class="card-b">
+    <div class="pickbar" id="pickbar"><span id="pickmsg">Klikněte do mapy na místo vykládky.</span><button type="button" class="btn sm" onclick="cancelPick()">Zrušit (Esc)</button></div>
+    <div class="links" id="links" style="display:none"></div>
+    <div class="tools" style="margin:0 0 8px;display:flex;justify-content:flex-end"><button type="button" class="btn sm" id="mapSize" onclick="toggleMapSize()">⤢ Zvětšit mapu</button></div>
+    <div class="hint" id="restrhint" style="display:none;margin:0 0 8px;color:var(--warn);font-weight:500">Značky omezení pro nákladní vozidla (zákaz vjezdu, hmotnost, výška, šířka) se zobrazují při přiblížení na úroveň ulic (Ctrl + kolečko).</div>
+    <div class="mapwrap" id="mapwrap"><div id="map"></div><div class="mapcover" id="mapcover"><div>Mapa se zobrazí po výpočtu trasy.<br><button type="button" class="btn" onclick="showMapTiles()">Zobrazit mapu hned</button></div></div><div class="ctrlhint" id="ctrlhint">Přiblížení: Ctrl + kolečko myši</div></div>
+  </div>
+</div>
+
+</main>
+
+<script src="vendor/leaflet/leaflet.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script>
+
+// ----- konfigurace -----
+const API_KEY = "9eJEZrKaW-FEimCQPE4WcjjrWiXdFPKscPX8tFAe0HA";
+const ROUTER  = "https://router.hereapi.com/v8/routes";
+const GEOCODE = "https://geocode.search.hereapi.com/v1/geocode";
+const AUTOSUG = "https://autosuggest.search.hereapi.com/v1/autosuggest";
+const BIAS    = {lat:49.8,lng:15.5}; // střed ČR
+const COLORS  = ["#d1121b","#2d6cdf","#7a3fb5"];
+
+// položky pro export do systému (dle výstřižku)
+const ITEMS = {
+  transport:{code:"S10101",desc:"Doprava STAVEBNINY DEK (pro zákazníky)",mj:"x",grp:"DOPRAVA"},
+  fuel:     {code:"S10081",desc:"Doprava STAVEBNINY DEK (palivový příplatek)",mj:"km",grp:"DOPRAVA LOGISTIKA"},
+  hr:       {code:"S10101",desc:"Skládání HR",label:"Skládání HR",mj:"skl",mjExport:"skládání",grp:"DOPRAVA"},
+};
+
+const $ = id => document.getElementById(id);
+// ----- sledování dotazů na HERE API (počítá se v tomto prohlížeči) -----
+// ----- Firebase (sdílené nastavení + součet dotazů za všechny uživatele) -----
+const FIREBASE_CONFIG={apiKey:"AIzaSyCCEiueEtP1T1L0JGNJBpU0pA3cWLSSGgk",authDomain:"dek-transportcalc-here.firebaseapp.com",projectId:"dek-transportcalc-here",storageBucket:"dek-transportcalc-here.firebasestorage.app",messagingSenderId:"680329565101",appId:"1:680329565101:web:d55ff07b94f663128d0724"};
+const ADMIN_EMAIL="vit.bartu.dek@gmail.com";
+let db=null;
+try{ firebase.initializeApp(FIREBASE_CONFIG); db=firebase.firestore(); }catch(e){ console.warn("Firebase nedostupný:",e); document.addEventListener("DOMContentLoaded",()=>{ const el=document.getElementById("cfgsrc"); if(el) el.textContent="nastavení: místní (databáze nedostupná)"; }); }
+const USAGE_KEY="dek_here_usage";
+let usagePending={}, usageTimer=null;
+function flushUsage(){
+  usageTimer=null; if(!db) return; const day=new Date().toISOString().slice(0,10); const inc={};
+  Object.entries(usagePending).forEach(([k,v])=>{ if(v>0) inc[k]=firebase.firestore.FieldValue.increment(v); }); usagePending={};
+  if(Object.keys(inc).length) db.collection("usage").doc(day).set(inc,{merge:true}).catch(e=>console.warn("usage:",e.message));
+}
+function apiLog(service,n=1){
+  try{ const d=new Date(), day=d.toISOString().slice(0,10); const u=JSON.parse(localStorage.getItem(USAGE_KEY)||"{}"); u[day]=u[day]||{}; u[day][service]=(u[day][service]||0)+n;
+    Object.keys(u).forEach(k=>{ if((d-new Date(k))/864e5>95) delete u[k]; }); localStorage.setItem(USAGE_KEY,JSON.stringify(u)); }catch(e){}
+  usagePending[service]=(usagePending[service]||0)+n;
+  if(!usageTimer) usageTimer=setTimeout(flushUsage,8000);
+}
+window.addEventListener("beforeunload",()=>{ if(usageTimer){ clearTimeout(usageTimer); flushUsage(); } });
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let lastRoutes=null, selRoute=0, lines=[], returnRoute=null, backLine=null;
+
+// ----- sdílené nastavení (ukládá admin stránka do localStorage) -----
+const KEYS={branches:"dek_here_branches_v3",settings:"dek_here_settings_v2",vehicles:"dek_here_vehicles_v3"};
+const PRICE_KEYS={hr:"Auto s HR",plachta:"Auto s plachtou",dodavka:"Dodávka",dodavkaHR:"Dodávka s HR"};
+const DEF={
+  settings:{fuelOn:true,fuelRate:5},
+  branches:[],
+  vehicles:[],
+};
+const load=k=>structuredClone(DEF[k]);
+let settings=load("settings"), branches=load("branches"), vehicles=load("vehicles");
+try{ ["dek_here_branches","dek_here_branches_v3","dek_here_vehicles","dek_here_vehicles_v3","dek_here_settings","dek_here_settings_v2"].forEach(k=>localStorage.removeItem(k)); }catch(e){}
+let configSource="výchozí";
+function applyRemoteConfig(d){
+  if(!d) return;
+  if(d.settings) settings=d.settings; if(Array.isArray(d.branches)&&d.branches.length) branches=d.branches; if(Array.isArray(d.vehicles)&&d.vehicles.length) vehicles=d.vehicles;
+  configSource="sdílené (Firebase)";
+  if(typeof renderBranches==="function"){ renderBranches(); if(lastRoutes) renderResults(); }
+  const el=document.getElementById("cfgsrc"); if(el) el.textContent="nastavení: "+configSource+(d.updatedAt?` · ${new Date(d.updatedAt).toLocaleString("cs-CZ")}`:"");
+}
+let auth=null, cfgUnsub=null;
+try{ auth=firebase.auth(); }catch(e){}
+async function doLogin(){ const m=$("l_msg"); m.textContent=""; if(!auth){ m.textContent="Přihlašovací služba není dostupná."; return; }
+  try{ await auth.signInWithEmailAndPassword($("l_email").value.trim(),$("l_pass").value); }catch(e){ m.textContent=/user-not-found|wrong-password|invalid-credential|invalid-login/.test(e.code)?"Nesprávný e-mail nebo heslo.":"Přihlášení se nezdařilo: "+e.message; } }
+async function doLoginGoogle(){ const m=$("l_msg"); m.textContent=""; try{ await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()); }catch(e){ m.textContent="Přihlášení se nezdařilo: "+e.message; } }
+function doLogout(){ if(auth) auth.signOut(); }
+if(auth){ auth.onAuthStateChanged(u=>{
+  if(!u){ document.body.classList.add("locked"); if(cfgUnsub){ cfgUnsub(); cfgUnsub=null; } branches=[]; vehicles=[]; renderBranches(); $("l_pass").value=""; return; }
+  document.body.classList.remove("locked"); $("who").textContent=u.email||"";
+  setTimeout(()=>{ if(map) map.invalidateSize(); },100);
+  cfgUnsub=db.collection("config").doc("main").onSnapshot(s=>{ if(s.exists) applyRemoteConfig(s.data()); else { const el=$("cfgsrc"); if(el) el.textContent="nastavení: v databázi zatím nic není"; } },e=>{ const el=$("cfgsrc"); if(el) el.textContent="nastavení: nelze načíst ("+e.code+")"; });
+}); } else { document.body.classList.remove("locked"); }
+
+// ----- vozidla -----
+let preset=null;
+function branchOffers(b,v){ // nabízí pobočka tento typ vozidla?
+  if(!b||!b.prices) return true;
+  const p=b.prices[v.priceKey]; if(!p) return false;
+  if(v.needVlek&&!p.vlek) return false;
+  return true;
+}
+function renderPresets(){
+  const box=$("presets"); box.innerHTML=""; const b=originBranch();
+  const avail=vehicles.filter(v=>branchOffers(b,v)), missing=vehicles.filter(v=>!branchOffers(b,v));
+  avail.forEach(v=>{ const btn=document.createElement("button"); btn.type="button";
+    btn.innerHTML=esc(v.name)+(v.surcharge?` <span class="pct">+${v.surcharge} %</span>`:""); btn.dataset.p=v.id; btn.onclick=()=>applyPreset(v.id); box.appendChild(btn); });
+  const c=document.createElement("button"); c.type="button"; c.textContent="Vlastní"; c.dataset.p="custom"; c.onclick=()=>applyPreset("custom"); box.appendChild(c);
+  const av=$("vavail");
+  if(b){ av.innerHTML=`<b>${esc(b.name.replace(/^Stavebniny DEK /,""))}</b> nabízí: <b>${avail.map(v=>esc(v.name)).join(", ")||"–"}</b>`+(missing.length?`<span class="miss"> · nenabízí: ${missing.map(v=>esc(v.name)).join(", ")}</span>`:"")+(b.external?`<span class="miss"> · pouze externí dopravce</span>`:""); av.style.display=""; }
+  else { av.innerHTML="Vyberte pobočku ve startu trasy - nabídka vozidel se přizpůsobí jejímu ceníku."; av.style.display=""; }
+  let keep=preset;
+  const cur=vehicles.find(v=>v.id===preset);
+  if(!keep||(cur&&!branchOffers(b,cur))){ const first=vehicles.find(v=>v.def&&branchOffers(b,v))||vehicles.find(v=>branchOffers(b,v)); keep=first?first.id:"custom"; }
+  applyPreset(keep);
+}
+function applyPreset(p){
+  preset=p;
+  document.querySelectorAll("#presets button").forEach(x=>x.classList.toggle("on",x.dataset.p===p));
+  const v=vehicles.find(x=>x.id===p);
+  if(p==="custom"||!v){ preset="custom"; $("vfields").style.display=""; $("vsum").textContent="Vlastní parametry vozidla:"; $("hrQtyBox").style.display=""; applyBranchPricing(); return; }
+  for(const k of ["weight","height","width","length","axles","vtype"]) $(k).value=v[k];
+  $("vfields").style.display="none";
+  $("vsum").innerHTML=esc(`${v.weight.toLocaleString("cs-CZ")} kg · výška ${v.height} cm · šířka ${v.width} cm · délka ${v.length} cm · ${v.axles} nápravy${v.trailers?" · vlek":""}`)
+    +(v.surcharge?`<div class="surch">+${v.surcharge} % k sazbě za km i k paušálu (palivový příplatek a skládání HR beze změny)</div>`:"");
+  $("hrQtyBox").style.display=v.hrUnload?"":"none"; if(!v.hrUnload) $("hrQty").value=0;
+  applyBranchPricing();
+}
+const surchargePct=()=>{ const v=vehicles.find(x=>x.id===preset); return v&&v.surcharge?+v.surcharge:0; };
+const presetName=()=>preset==="custom"?"vlastní":(vehicles.find(v=>v.id===preset)||{}).name||"";
+const curVehicle=()=>vehicles.find(x=>x.id===preset)||null;
+
+function renderBranches(){
+  $("fuelInfo").value=settings.fuelOn?`zapnutý, ${settings.fuelRate} Kč/km`:"vypnutý";
+  syncPricing();
+}
+function originBranch(){
+  const o=$("origin"), v=o.value.trim().toLowerCase(); if(!v) return null;
+  return branches.find(b=>b.id===o.dataset.branchId) || branches.find(b=>b.name.toLowerCase()===v||String(b.id).toLowerCase()===v) || null;
+}
+function syncPricing(){
+  const b=originBranch();
+  $("priceInfo").value=b?b.name+(b.external?" – pouze externí dopravce":""):"– start trasy není pobočka, ceny zadejte ručně –";
+  $("priceInfo").classList.toggle("warn",!!(b&&b.external));
+  renderPresets();
+}
+function applyBranchPricing(){
+  const b=originBranch(), v=curVehicle();
+  const manual=!b||!v||!b.prices;
+  if(!manual){
+    const p=b.prices[v.priceKey]||{};
+    $("rate").value=p.rate??0; $("minPrice").value=p.min??0; $("hrPrice").value=v.hrUnload?(p.hr??0):0;
+  }
+  ["rate","minPrice","hrPrice"].forEach(id=>$(id).disabled=!manual);
+  $("hrPrice").disabled=$("hrPrice").disabled||!(v?v.hrUnload:true);
+  if(lastRoutes) renderResults();
+}
+renderBranches();
+
+// ----- mapa -----
+let map, drawn;
+try{
+  map = L.map("map",{zoomControl:true,scrollWheelZoom:false}).setView([49.8,15.5],7);
+  // kolečko myši přibližuje jen s Ctrl, jinak stránka normálně roluje
+  const mapEl=$("map"), ctrlHint=$("ctrlhint"); let hintTimer;
+  mapEl.addEventListener("wheel",e=>{
+    if(e.ctrlKey||e.metaKey){ e.preventDefault(); e.stopPropagation();
+      const pt=map.mouseEventToContainerPoint(e); map.setZoomAround(pt, map.getZoom()+(e.deltaY<0?1:-1)); }
+    else { ctrlHint.classList.add("on"); clearTimeout(hintTimer); hintTimer=setTimeout(()=>ctrlHint.classList.remove("on"),1500); }
+  },{passive:false,capture:true});
+  map.scrollWheelZoom.disable();
+  // úspora transakcí Raster Tile: dlaždice 512 px (4× méně požadavků), bez předběžného načítání okolí, načítání až po dokončení posunu
+  const tile=(style,fmt,extra="")=>L.tileLayer(`https://maps.hereapi.com/v3/base/mc/{z}/{x}/{y}/${fmt}?style=${style}&size=512&lang=cs${extra}&apiKey=${API_KEY}`,{maxZoom:19,tileSize:512,zoomOffset:-1,keepBuffer:0,updateWhenIdle:true,updateWhenZooming:false,attribution:"&copy; HERE"});
+  const layers={"🚛 Omezení pro nákladní auta":tile("logistics.day","png8","&features=vehicle_restrictions:active_and_inactive"),"Mapa":tile("lite.day","png8"),"Podrobná mapa":tile("explore.day","png8"),"Satelit":tile("satellite.day","jpeg"),"Satelit + popisky":tile("explore.satellite.day","jpeg")};
+  const DEFAULT_LAYER="🚛 Omezení pro nákladní auta";
+  Object.entries(layers).forEach(([name,l])=>l.on("tileloadstart",()=>apiLog(/Omezení/.test(name)?"tileAdv":"tile")));
+  L.control.layers(layers,null,{position:"topright",collapsed:false}).addTo(map);
+  const Legend=L.Control.extend({onAdd(){ const d=L.DomUtil.create("div","legend"); d.innerHTML=`<div class="lg-h" onclick="this.parentNode.classList.toggle('open')"><span>Legenda omezení</span><span>▾</span></div>
+    <div class="lg-b">
+      <div class="lg-row"><div class="sg">12t</div><span>Max. celková hmotnost<small>vozidlo nad uvedenou hmotnost nesmí</small></span></div>
+      <div class="lg-row"><div class="sg">3,8m</div><span>Max. výška (podjezd, most)<small>hodnota v metrech</small></span></div>
+      <div class="lg-row"><div class="sg">2,5m</div><span>Max. šířka / délka<small>podle značky; délka např. 10m</small></span></div>
+      <div class="lg-row"><div class="sg">8t</div><span>Max. zatížení nápravy<small>uvedeno u mostů a lávek</small></span></div>
+      <div class="lg-row"><div class="sg ban">🚛</div><span>Zákaz vjezdu nákladních vozidel<small>často „mimo dopravní obsluhu“ – ověřte na místě</small></span></div>
+      <div class="lg-row"><div class="sg" style="position:relative">3,5t<i class="pkg"></i></div><span>Zelený balíček = „mimo zásobování“<small>vjezd jen k vykládce v úseku, ne průjezd; router tudy jede jen k cíli</small></span></div>
+      <div class="lg-row"><div class="sg hz">ADR</div><span>Nebezpečný náklad<small>zákaz / omezení pro ADR, vodní zdroje</small></span></div>
+      <div class="lg-row"><div class="sg grey">12t</div><span>Časově omezené – právě neaktivní<small>např. jen v noci nebo ve všední dny</small></span></div>
+      <div class="lg-row"><div class="ln"></div><span>Silnice s omezením pro nákladní vozidla<small>fialově zvýrazněný úsek</small></span></div>
+      <div class="lg-row"><div class="sg zone">ZÓNA</div><span>Zónové omezení<small>nízkoemisní / hmotnostní zóna (vjezd zakázán do celé oblasti)</small></span></div>
+      <div class="lg-row"><span><small>Legenda je orientační - rozhoduje značení v terénu. Značky se zobrazují od přiblížení na úroveň ulic.</small></span></div>
+    </div>`; L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d); return d; }});
+  const legendCtl=new Legend({position:"bottomleft"}); legendCtl.addTo(map);
+  const legendEl=legendCtl.getContainer(); legendEl.style.display="none";
+  const updLegend=name=>{ legendEl.style.display=/Omezení/.test(name)?"":"none"; };
+  updLegend(DEFAULT_LAYER);
+  // dlaždice se začnou stahovat až když je mapa potřeba (výpočet trasy / výběr z mapy / kliknutí na tlačítko)
+  let tilesOn=false;
+  window.showMapTiles=()=>{ if(tilesOn) return; tilesOn=true; layers[DEFAULT_LAYER].addTo(map); $("mapcover").style.display="none"; $("restrhint").style.display=""; setTimeout(()=>map.invalidateSize(),50); };
+  map.on("baselayerchange",e=>{ tilesOn=true; $("mapcover").style.display="none"; $("restrhint").style.display=/Omezení/.test(e.name)?"":"none"; updLegend(e.name); });
+  drawn = L.layerGroup().addTo(map);
+  map.on("click",e=>onMapPick(e));
+}catch(e){ console.error("Mapa se nenačetla (Leaflet):",e); document.getElementById("map").innerHTML='<div class="empty">Mapu se nepodařilo načíst - zkontrolujte připojení nebo blokování skriptů (cdnjs.cloudflare.com).</div>'; }
+const extLinks=(p)=>({
+  gmaps:`https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}`,
+  sv:`https://www.google.com/maps?q&layer=c&cbll=${p.lat},${p.lng}`,
+  mapy:`https://mapy.cz/zakladni?x=${p.lng}&y=${p.lat}&z=17&source=coor&id=${p.lng},${p.lat}`,
+  pano:`https://mapy.cz/zakladni?x=${p.lng}&y=${p.lat}&z=17&pano=1&pid=0&source=coor&id=${p.lng},${p.lat}`,
+});
+const popupHtml=(p)=>{ const l=extLinks(p); return `<b>${esc(p.label)}</b><br><span style="color:#6b7280;font-size:11px">${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}</span><br>
+  <a href="${l.sv}" target="_blank" rel="noopener">Street View</a><a href="${l.gmaps}" target="_blank" rel="noopener">Google Maps</a><a href="${l.mapy}" target="_blank" rel="noopener">Mapy.cz</a><a href="${l.pano}" target="_blank" rel="noopener">Panorama</a>`; };
+function renderLinks(pts){
+  const d=pts[pts.length-1], o=pts[0], ld=extLinks(d), lo=extLinks(o);
+  $("links").innerHTML=`<span class="lbl">Místo vykládky:</span>
+    <a class="btn sm" href="${ld.sv}" target="_blank" rel="noopener">📷 Street View</a>
+    <a class="btn sm" href="${ld.gmaps}" target="_blank" rel="noopener">Google Maps</a>
+    <a class="btn sm" href="${ld.mapy}" target="_blank" rel="noopener">Mapy.cz</a>
+    <a class="btn sm" href="${ld.pano}" target="_blank" rel="noopener">Panorama Mapy.cz</a>
+    <span class="lbl" style="margin-left:10px">Start:</span><a class="btn sm" href="${lo.gmaps}" target="_blank" rel="noopener">Google Maps</a>`;
+  $("links").style.display="";
+}
+const NOTICE_CS={violatedBlockedRoad:"vjezd do zóny se zákazem – pouze jako dopravní obsluha k cíli",violatedVehicleRestriction:"trasa používá silnici zakázanou pro zadané vozidlo",violatedAvoidTollRoad:"nepodařilo se vyhnout zpoplatněnému úseku",violatedTurnRestriction:"zakázané odbočení",violatedAvoidUTurns:"otáčení na trase",violatedAvoidDifficultTurns:"obtížné odbočení"};
+const noticeText=n=>NOTICE_CS[n.code]||n.title||n.code;
+
+// ----- pomocné -----
+const setStatus=(t,err=false)=>{$("status").textContent=t;$("status").className=err?"err":"";};
+const fmtTime = s => { const h=Math.floor(s/3600), m=Math.round((s%3600)/60); return h?`${h} h ${m} min`:`${m} min`; };
+const fmtKm = m => (m/1000).toLocaleString("cs-CZ",{maximumFractionDigits:1})+" km";
+const fmtCzk = v => Math.round(v).toLocaleString("cs-CZ")+" Kč";
+
+function toggleMapSize(){ const w=$("mapwrap"), big=w.classList.toggle("big"); $("mapSize").textContent=big?"⤡ Zmenšit mapu":"⤢ Zvětšit mapu"; setTimeout(()=>{ map&&map.invalidateSize(); },50); }
+// ----- výběr polohy na mapě -----
+const REVGEO="https://revgeocode.search.hereapi.com/v1/revgeocode";
+let pickTarget=null, pickMarker=null;
+async function pickOnMap(id){
+  if(!map){ setStatus("Mapa není načtená.",true); return; }
+  showMapTiles();
+  const inp=$(id);
+  pickTarget=id; $("pickbar").classList.add("on"); $("pickmsg").textContent="Klikněte do mapy na přesné místo vykládky (B).";
+  $("map").classList.add("picking"); $("pickBtn").classList.toggle("active",id==="dest");
+  $("map").scrollIntoView({behavior:"smooth",block:"center"});
+  if(pickMarker){ pickMarker.remove(); pickMarker=null; }
+  // zadaná (i nepřesná) adresa: najít ji a přiblížit, aby šlo jen upřesnit místo
+  let pos=null;
+  if(inp.dataset.lat&&inp.dataset.text===inp.value) pos={lat:+inp.dataset.lat,lng:+inp.dataset.lng,label:inp.dataset.label||inp.value};
+  else if(inp.value.trim()){ try{ setStatus("Hledám zadanou adresu na mapě…"); pos=await geocode(inp.value); setStatus(""); }catch(e){ setStatus(e.message,true); } }
+  if(pos&&pickTarget===id){
+    pickMarker=L.circleMarker([pos.lat,pos.lng],{radius:9,color:"#b4610a",weight:3,fillColor:"#fff",fillOpacity:.9,dashArray:"3 3"}).bindTooltip(`Zadaná adresa: ${pos.label}<br>klikněte na přesné místo`,{permanent:true,direction:"top",offset:[0,-10]}).addTo(map);
+    map.setView([pos.lat,pos.lng],17);
+    $("pickmsg").textContent=`Zadaná adresa „${pos.label}“ je na mapě označena - klikněte na přesné místo vykládky.`;
+  }
+}
+function cancelPick(){ pickTarget=null; $("pickbar").classList.remove("on"); $("map").classList.remove("picking"); $("pickBtn").classList.remove("active"); }
+document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&pickTarget) cancelPick(); });
+async function onMapPick(e){
+  if(!pickTarget) return;
+  const {lat,lng}=e.latlng, inp=$(pickTarget); const target=pickTarget; cancelPick();
+  if(pickMarker) pickMarker.remove();
+  pickMarker=L.circleMarker([lat,lng],{radius:8,color:"#d1121b",weight:3,fillColor:"#fff",fillOpacity:1}).bindTooltip("Zvolené místo vykládky",{direction:"top"}).addTo(map);
+  const coords=`${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+  setStopValue(inp,coords,lat,lng,coords); inp.dataset.rtype="map"; updAddrWarn(inp);
+  setStatus("Dohledávám adresu k vybranému bodu…");
+  try{
+    apiLog("geocode"); const r=await fetch(`${REVGEO}?at=${lat},${lng}&lang=cs&limit=1&apiKey=${API_KEY}`); const j=await r.json(); const it=j.items&&j.items[0];
+    if(it){ const label=it.address?.label||coords; setStopValue(inp,`${label} (${coords})`,lat,lng,label); inp.dataset.rtype="map"; updAddrWarn(inp); setStatus(`${target==="origin"?"Start":"Cíl"} z mapy: ${label}`); }
+    else setStatus(`${target==="origin"?"Start":"Cíl"} z mapy: ${coords} (bez adresy)`);
+  }catch(err){ setStatus(`Bod vybrán (${coords}), adresu se nepodařilo dohledat.`); }
+  inp.scrollIntoView({behavior:"smooth",block:"center"});
+}
+
+// ----- zastávky, našeptávač -----
+function setStopValue(inp,text,lat,lng,label,branchId){
+  inp.value=text; inp.dataset.lat=lat??""; inp.dataset.lng=lng??""; inp.dataset.label=label||text; inp.dataset.text=text; inp.dataset.branchId=branchId||"";
+  if(inp.id==="origin") syncPricing();
+}
+const FAVKEY="dek_here_fav";
+let favs=[]; try{ favs=JSON.parse(localStorage.getItem(FAVKEY)||"[]"); }catch(e){}
+const isFav=id=>favs.includes(id);
+function toggleFav(id){ favs=isFav(id)?favs.filter(x=>x!==id):[...favs,id]; try{localStorage.setItem(FAVKEY,JSON.stringify(favs));}catch(e){} }
+const branchItems=q=>{
+  const list=q?branches.filter(b=>b.name.toLowerCase().includes(q)||b.address.toLowerCase().includes(q)||String(b.id).toLowerCase().includes(q)):branches.slice();
+  if(q) list.sort((a,b)=>(String(b.id).toLowerCase().startsWith(q)-String(a.id).toLowerCase().startsWith(q)));
+  list.sort((a,b)=>(isFav(b.id)-isFav(a.id))||a.name.localeCompare(b.name,"cs"));
+  return list.map(b=>({text:b.name,label:(b.id.startsWith("P")?b.id+" · ":"")+b.address,lat:b.lat,lng:b.lng,branchId:b.id}));
+};
+function updAddrWarn(inp){
+  let w=inp.parentNode.querySelector(".addrwarn"); if(!w){ w=document.createElement("div"); w.className="addrwarn"; inp.parentNode.appendChild(w); }
+  const t=inp.dataset.rtype||"";
+  const imprecise=(t==="street")||(t&&t!=="houseNumber"&&t!=="branch"&&t!=="place"&&t!=="map");
+  w.textContent=(t==="street")?"⚠ Jen ulice bez čísla popisného - upřesněte místo na mapě.":imprecise?"⚠ Nepřesná adresa (bez čísla popisného) - upřesněte místo na mapě.":"";
+  w.style.display=w.textContent?"":"none";
+  if(inp.id==="dest"){ $("pickBtn").classList.toggle("attn",!!imprecise); }
+}
+function attachSuggest(inp){
+  const box=inp.parentNode.querySelector(".sugg"); let timer, items=[], sel=-1;
+  const hide=()=>{box.style.display="none";sel=-1;};
+  const pick=it=>{ setStopValue(inp,it.text,it.lat,it.lng,it.label,it.branchId); inp.dataset.rtype=it.rtype||(it.branchId?"branch":""); updAddrWarn(inp); hide(); };
+  const render=()=>{ box.innerHTML="";
+    if(!items.length){ if(!inp.value.trim()&&!branches.length){ box.innerHTML='<div class="none">Pobočky se načítají… (nebo nejsou v databázi)</div>'; box.style.display="block"; } else hide(); return; }
+    items.forEach((it,i)=>{ const d=document.createElement("div"); d.className=(it.branchId?"br":"")+(i===sel?" sel":"");
+      const badge=it.branchId?"":(it.rtype==="houseNumber"?'<span class="tbadge ok">č. p.</span>':(it.rtype==="street"?'<span class="tbadge warn">jen ulice – doplňte č. p.</span>':(it.rtype&&it.rtype!=="place"?'<span class="tbadge warn">nepřesné</span>':"")));
+      d.innerHTML=`<span class="st">${esc(it.text)}${badge}<small>${esc(it.branchId?"pobočka · "+it.label:it.label)}</small></span>`
+        +(it.branchId?`<button type="button" class="fav${isFav(it.branchId)?" on":""}" title="${isFav(it.branchId)?"Odebrat z oblíbených":"Přidat do oblíbených"}">${isFav(it.branchId)?"★":"☆"}</button>`:"");
+      d.onmousedown=e=>{ e.preventDefault(); if(e.target.classList.contains("fav")){ toggleFav(it.branchId); items=branchItems(inp.value.trim().toLowerCase()).concat(items.filter(x=>!x.branchId)); render(); } else pick(it); };
+      box.appendChild(d); });
+    box.style.display="block"; };
+  inp.addEventListener("input",()=>{
+    if(inp.dataset.text!==inp.value){ inp.dataset.lat=""; inp.dataset.lng=""; inp.dataset.branchId=""; inp.dataset.rtype=""; updAddrWarn(inp); if(inp.id==="origin") syncPricing(); }
+    const q=inp.value.trim().toLowerCase(); clearTimeout(timer);
+    const bm=branchItems(q);
+    if(/^p?\d{1,3}$/i.test(q)) { items=bm; sel=-1; render(); return; }
+    items=bm; sel=-1; render();
+    if(q.length<3) return;
+    timer=setTimeout(async()=>{
+      try{
+        const u=`${AUTOSUG}?q=${encodeURIComponent(q)}&at=${BIAS.lat},${BIAS.lng}&in=countryCode:CZE,SVK,DEU,AUT,POL&limit=6&lang=cs&apiKey=${API_KEY}`;
+        apiLog("autosuggest"); const j=await (await fetch(u)).json();
+        let hs=(j.items||[]).filter(it=>it.position).map(it=>({text:it.address?.label||it.title,label:it.title,lat:it.position.lat,lng:it.position.lng,rtype:it.resultType,hn:it.address?.houseNumber||""}));
+        // je-li nejlepší shoda jen ulice (bez č. p.), dotáhnout adresní body s čísly popisnými na této ulici
+        const top=hs[0];
+        if(top&&top.rtype==="street"&&!/\d/.test(q)){
+          const a=(j.items[0].address||{}); const qq=[a.street?`street=${a.street}`:"",a.city?`city=${a.city}`:"",a.postalCode?`postalCode=${a.postalCode}`:""].filter(Boolean).join(";");
+          try{
+            apiLog("geocode"); const g=await (await fetch(`${GEOCODE}?qq=${encodeURIComponent(qq)}&types=houseNumber&limit=20&lang=cs&apiKey=${API_KEY}`)).json();
+            const nums=(g.items||[]).filter(it=>it.position&&it.address?.houseNumber).map(it=>({text:it.address.label,label:"č. p. "+it.address.houseNumber+" · "+(it.address.district||it.address.city||""),lat:it.position.lat,lng:it.position.lng,rtype:"houseNumber",hn:it.address.houseNumber}));
+            nums.sort((x,y)=>(parseInt(x.hn)||0)-(parseInt(y.hn)||0));
+            if(nums.length) hs=[top,...nums,...hs.slice(1)];
+          }catch(e){}
+        }
+        if(inp.value.trim().toLowerCase()===q){ items=[...bm,...hs]; render(); }
+      }catch(e){}
+    },250);
+  });
+  inp.addEventListener("focus",()=>{ if(!inp.value.trim()){ items=branchItems(""); render(); } });
+  inp.addEventListener("click",()=>{ if(!inp.value.trim()&&box.style.display!=="block"){ items=branchItems(""); render(); } });
+  inp.addEventListener("blur",()=>setTimeout(hide,150));
+  inp.addEventListener("keydown",e=>{
+    if(box.style.display!=="block") return;
+    if(e.key==="ArrowDown"){sel=Math.min(sel+1,items.length-1);render();e.preventDefault();}
+    else if(e.key==="ArrowUp"){sel=Math.max(sel-1,0);render();e.preventDefault();}
+    else if(e.key==="Enter"&&sel>=0){pick(items[sel]);e.preventDefault();}
+    else if(e.key==="Escape") hide();
+  });
+}
+attachSuggest($("origin")); attachSuggest($("dest"));
+
+function addVia(){
+  const d=document.createElement("div"); d.className="stop";
+  d.innerHTML=`<span>•</span><div class="inwrap"><input type="text" placeholder="Průjezdní bod" autocomplete="off"><div class="sugg"></div></div>
+    <button type="button" class="mv" title="Posunout nahoru" onclick="moveStop(this,-1)">▲</button>
+    <button type="button" class="mv" title="Posunout dolů" onclick="moveStop(this,1)">▼</button>
+    <button type="button" title="Odebrat" onclick="this.parentNode.remove()">×</button>`;
+  $("vias").appendChild(d); const i=d.querySelector("input"); attachSuggest(i); i.focus();
+}
+const stopInputs=()=>[$("origin"),...document.querySelectorAll("#vias input"),$("dest")];
+const snap=i=>({value:i.value,lat:i.dataset.lat||"",lng:i.dataset.lng||"",label:i.dataset.label||"",text:i.dataset.text||"",branchId:i.dataset.branchId||""});
+const restore=(i,s)=>{i.value=s.value;i.dataset.lat=s.lat;i.dataset.lng=s.lng;i.dataset.label=s.label;i.dataset.text=s.text;i.dataset.branchId=s.branchId;};
+function moveStop(btn,dir){
+  const inputs=stopInputs(), i=inputs.indexOf(btn.parentNode.querySelector("input")), j=i+dir;
+  if(j<0||j>=inputs.length) return;
+  const a=snap(inputs[i]), b=snap(inputs[j]); restore(inputs[i],b); restore(inputs[j],a); inputs[j].focus(); syncPricing();
+}
+function reverseRoute(){ const inputs=stopInputs(), s=inputs.map(snap).reverse(); inputs.forEach((x,k)=>restore(x,s[k])); syncPricing(); }
+
+async function geocode(q){
+  q=q.trim();
+  const m=q.match(/^\s*(-?\d+(?:[.,]\d+)?)\s*[,;]\s*(-?\d+(?:[.,]\d+)?)\s*$/);
+  if(m) return {lat:+m[1].replace(",","."),lng:+m[2].replace(",","."),label:q};
+  const b=branches.find(x=>x.name.toLowerCase()===q.toLowerCase()); if(b&&b.lat) return {lat:b.lat,lng:b.lng,label:b.name};
+  const u=`${GEOCODE}?q=${encodeURIComponent(q)}&at=${BIAS.lat},${BIAS.lng}&lang=cs&limit=1&apiKey=${API_KEY}`;
+  apiLog("geocode"); const r=await fetch(u); if(!r.ok) throw new Error(`Geokódování selhalo (${r.status}) pro „${q}“`);
+  const j=await r.json(); const it=j.items&&j.items[0];
+  if(!it) throw new Error(`Adresa nenalezena: „${q}“`);
+  return {lat:it.position.lat,lng:it.position.lng,label:it.address.label};
+}
+async function resolveStop(inp){
+  if(inp.dataset.lat&&inp.dataset.text===inp.value) return {lat:+inp.dataset.lat,lng:+inp.dataset.lng,label:inp.dataset.label||inp.value};
+  return geocode(inp.value);
+}
+
+// Dekodér HERE flexible polyline
+const FP_TBL={}; "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_".split("").forEach((c,i)=>FP_TBL[c]=i);
+function decodeFlex(s){
+  let pos=0;
+  const readU=()=>{let r=0,sh=0;while(pos<s.length){const v=FP_TBL[s[pos++]];r+=(v&0x1f)*Math.pow(2,sh);sh+=5;if(!(v&0x20))break;}return r;};
+  const readS=()=>{const u=readU();return (u%2)? -(u-1)/2-1 : u/2;};
+  readU(); const hdr=readU();
+  const prec=Math.pow(10,hdr&15), third=(hdr>>4)&7;
+  let lat=0,lng=0,z=0,out=[];
+  while(pos<s.length){lat+=readS();lng+=readS();if(third)z+=readS();out.push([lat/prec,lng/prec]);}
+  return out;
+}
+function vehicleParams(){
+  const p=new URLSearchParams();
+  p.set("vehicle[grossWeight]",$("weight").value); p.set("vehicle[height]",$("height").value);
+  p.set("vehicle[width]",$("width").value); p.set("vehicle[length]",$("length").value);
+  p.set("vehicle[axleCount]",$("axles").value); p.set("vehicle[type]",$("vtype").value);
+  const v=curVehicle(); if(v&&v.trailers) p.set("vehicle[trailerCount]",v.trailers);
+  return "&"+p.toString();
+}
+
+// ----- výpočet trasy -----
+async function calc(){
+  const btn=$("go"); btn.disabled=true; $("results").innerHTML=""; $("quote").style.display="none"; $("qtools").style.display="none"; drawn.clearLayers(); lastRoutes=null;
+  try{
+    syncPricing(); setStatus("Geokóduji adresy…");
+    const inputs=stopInputs().filter(i=>i.value.trim());
+    if(inputs.length<2) throw new Error("Zadejte odkud a kam.");
+    const pts=[]; for(const i of inputs) pts.push(await resolveStop(i));
+    const o=pts[0], d=pts[pts.length-1], vias=pts.slice(1,-1);
+    const common=`&return=summary,polyline&routingMode=fast&departureTime=any&lang=cs&units=metric`
+      + ($("avoidToll").checked?"&avoid[features]=tollRoad":"") + vehicleParams() + `&apiKey=${API_KEY}`;
+    let url=`${ROUTER}?transportMode=truck&origin=${o.lat},${o.lng}&destination=${d.lat},${d.lng}`
+      + vias.map(v=>`&via=${v.lat},${v.lng}`).join("") + ($("alts").checked?"&alternatives=2":"") + common;
+    $("req").textContent=url.replace(API_KEY,"…apiKey…");
+    setStatus("Počítám trasu tam v HERE Routing API…");
+    apiLog("routing"); const r=await fetch(url), j=await r.json();
+    $("raw").textContent=JSON.stringify(j,null,1);
+    if(!r.ok) throw new Error(j.title||j.cause||j.error_description||`HTTP ${r.status}`);
+    if(!j.routes||!j.routes.length) throw new Error("HERE nevrátilo žádnou trasu (zkontrolujte omezení vozidla).");
+
+    // cesta zpět: B → A (průjezdní body v opačném pořadí), samostatný výpočet – trasa zpět se může lišit
+    returnRoute=null;
+    if($("roundTrip").checked){
+      setStatus("Počítám trasu zpět…");
+      const urlBack=`${ROUTER}?transportMode=truck&origin=${d.lat},${d.lng}&destination=${o.lat},${o.lng}`
+        + vias.slice().reverse().map(v=>`&via=${v.lat},${v.lng}`).join("") + common;
+      $("req").textContent+="\n\nZPĚT: "+urlBack.replace(API_KEY,"…apiKey…");
+      try{
+        apiLog("routing"); const rb=await fetch(urlBack), jb=await rb.json();
+        if(rb.ok&&jb.routes&&jb.routes.length){
+          const route=jb.routes[0];
+          returnRoute={len:route.sections.reduce((a,s)=>a+s.summary.length,0), dur:route.sections.reduce((a,s)=>a+s.summary.duration,0),
+            coords:route.sections.flatMap(s=>decodeFlex(s.polyline)), notices:[...new Set(route.sections.flatMap(s=>(s.notices||[]).map(noticeText)))]};
+        }
+      }catch(e){ console.warn("Trasa zpět se nepodařila:",e); }
+    }
+
+    pts.forEach((p,i)=>{
+      const lbl=i===0?"A":i===pts.length-1?"B":String(i), bg=i===0?"#1f7a3a":i===pts.length-1?"#d1121b":"#1c1f23";
+      L.marker([p.lat,p.lng],{icon:L.divIcon({className:"",html:`<div class="marker-pin" style="background:${bg}">${lbl}</div>`,iconSize:[28,28],iconAnchor:[14,14]})}).bindPopup(popupHtml(p)).addTo(drawn);
+    });
+    renderLinks(pts);
+    lines=[]; let bounds=null; backLine=null;
+    if(returnRoute){
+      backLine=L.polyline(returnRoute.coords,{color:"#1c1f23",weight:4,opacity:.7,dashArray:"8 8"}).bindTooltip(`Cesta zpět B → A: ${fmtKm(returnRoute.len)}, ${fmtTime(returnRoute.dur)}`,{sticky:true}).addTo(drawn);
+      bounds=backLine.getBounds();
+    }
+    lastRoutes=j.routes.map((route,i)=>{
+      const coords=route.sections.flatMap(s=>decodeFlex(s.polyline));
+      const line=L.polyline(coords,{color:COLORS[i]||"#888",weight:i===0?6:4,opacity:i===0?.95:.55}).addTo(drawn);
+      lines.push(line); bounds=bounds?bounds.extend(line.getBounds()):line.getBounds();
+      return {len:route.sections.reduce((a,s)=>a+s.summary.length,0), dur:route.sections.reduce((a,s)=>a+s.summary.duration,0),
+              notices:[...new Set(route.sections.flatMap(s=>(s.notices||[]).map(noticeText)))]};
+    });
+    selRoute=0; renderResults(); showMapTiles(); map.fitBounds(bounds.pad(0.08),{maxZoom:15});
+    $("results").closest(".card").scrollIntoView({behavior:"smooth",block:"start"});
+    setStatus(`Hotovo – ${j.routes.length} trasa/y tam${$("roundTrip").checked?(returnRoute?", trasa zpět spočítána samostatně (čárkovaně)":", trasu zpět se nepodařilo spočítat – km zpět odhadnuty jako tam"):""}, vozidlo: ${presetName()}.`);
+  }catch(e){ setStatus(e.message,true); }
+  finally{ btn.disabled=false; }
+}
+function renderResults(){
+  const rt=lastRoutes[selRoute], rt2=$("roundTrip").checked?(returnRoute||{len:rt.len,dur:rt.dur}):null;
+  const total=rt2?rt.len+rt2.len:rt.len, dur=rt2?rt.dur+rt2.dur:rt.dur;
+  const notices=[...rt.notices.map(n=>"tam: "+n),...((rt2&&returnRoute)?returnRoute.notices.map(n=>"zpět: "+n):[])];
+  $("results").innerHTML=`<div class="sechead">🚚 Trasa <a onclick="showMapTiles();document.getElementById('map').scrollIntoView({behavior:'smooth',block:'center'})">Zobrazit trasu na mapě</a></div>
+    <div class="stats">
+      <div class="stat"><small>Vzdálenost tam</small><b>${fmtKm(rt.len)}</b></div>
+      ${rt2?`<div class="stat"><small>Zpět${returnRoute?"":" (odhad)"}</small><b>${fmtKm(rt2.len)}</b></div><div class="stat"><small>Celkem (tam i zpět)</small><b class="red">${fmtKm(total)}</b></div>`:""}
+      <div class="stat"><small>Odhadovaný čas${rt2?" (tam i zpět)":""}</small><b>${fmtTime(dur)}</b></div>
+    </div>
+    ${notices.length?`<div class="notice">⚠ ${notices.join("; ")}</div>`:""}
+    <div class="alts">${lastRoutes.map((r,i)=>`<button type="button" class="${i===selRoute?"on":""}" style="--c:${COLORS[i]||"#888"}" onclick="selectRoute(${i})"><i></i>${i===0?"hlavní trasa":"alternativa "+i} · ${fmtKm(r.len)} tam · ${fmtTime(r.dur)}</button>`).join("")}</div>`;
+  renderQuote();
+}
+function selectRoute(i){ selRoute=i; renderResults(); lines.forEach((l,k)=>l.setStyle({weight:k===i?6:4,opacity:k===i?.95:.45})); if(lines[i]) lines[i].bringToFront(); }
+["rate","minPrice","hrPrice","hrQty"].forEach(id=>$(id).addEventListener("input",()=>{ if(lastRoutes) renderResults(); }));
+$("roundTrip").addEventListener("change",()=>{ if(lastRoutes) calc(); });
+
+// ----- kalkulace ceny -----
+function quoteFor(lenM){
+  const oneWay=lenM/1000, back=returnRoute?returnRoute.len/1000:oneWay, km=$("roundTrip").checked?oneWay+back:oneWay;
+  const pct=surchargePct(), k=1+pct/100;
+  const rate=Math.round((+$("rate").value||0)*k*100)/100, min=Math.round((+$("minPrice").value||0)*k), hrP=+$("hrPrice").value||0, hrQ=Math.max(0,Math.round(+$("hrQty").value||0));
+  const fuelOn=!!settings.fuelOn, fuelR=+settings.fuelRate||0;
+  const byKm=Math.round(km*rate), minApplied=byKm<min, transport=Math.max(byKm,min);
+  const rows=[{...ITEMS.transport,qty:1,unit:transport,total:transport}];
+  if(hrQ>0) rows.push({...ITEMS.hr,qty:hrQ,unit:hrP,total:hrQ*hrP});
+  if(fuelOn&&fuelR>0) rows.push({...ITEMS.fuel,qty:Math.round(km),unit:fuelR,total:Math.round(km)*fuelR});
+  return {rows,total:rows.reduce((a,r)=>a+r.total,0),km,oneWay,back,byKm,minApplied,rate,min,pct};
+}
+const VAT=21;
+function renderQuote(){
+  if(!lastRoutes){ $("quote").style.display="none"; $("qtools").style.display="none"; return; }
+  const q=quoteFor(lastRoutes[selRoute].len);
+  const f1=v=>v.toLocaleString("cs-CZ",{maximumFractionDigits:1});
+  const lines=[];
+  const tr=q.rows[0];
+  lines.push(`<div class="pline"><span>${q.minApplied?"Paušál dopravy (pobočka)":"Doprava podle km"}<span class="d">${q.minApplied?`${f1(q.km)} km × ${q.rate} Kč = ${fmtCzk(q.byKm)} < paušál ${fmtCzk(q.min)}`:`${f1(q.km)} km × ${q.rate} Kč/km`}${q.pct?` · +${q.pct} % ${esc(presetName())}`:""}</span></span><b>${fmtCzk(tr.total)}</b></div>`);
+  q.rows.slice(1).forEach(r=>{ const isFuel=r===q.rows.find(x=>x.code===ITEMS.fuel.code&&x.desc===ITEMS.fuel.desc);
+    lines.push(`<div class="pline"><span>${isFuel?`Palivový příplatek (${r.unit} Kč/km)`:esc(r.label||r.desc)}<span class="d">${isFuel?`${r.qty} km × ${r.unit} Kč/km`:`${r.qty} × ${r.unit} Kč`}</span></span><b>+ ${fmtCzk(r.total)}</b></div>`); });
+  $("qlines").innerHTML=lines.join("");
+  $("qbase").textContent=fmtCzk(q.total);
+  $("qnet").textContent=`${fmtCzk(q.total)} bez DPH`;
+  $("qgross").textContent=`${fmtCzk(Math.round(q.total*(1+VAT/100)))} s DPH`;
+  $("qnote").textContent=($("roundTrip").checked?`Trasa tam ${f1(q.oneWay)} km + zpět ${f1(q.back)} km${returnRoute?"":" (odhad)"} = ${f1(q.km)} km.`:`Trasa ${f1(q.oneWay)} km jedna cesta.`)+` DPH ${VAT} %.`;
+  $("copied").textContent=""; $("quote").style.display=""; $("qtools").style.display="";
+}
+function quoteTSV(){
+  const q=quoteFor(lastRoutes[selRoute].len);
+  const t=s=>"'"+s; // textové sloupce s apostrofem, jak je má systém
+  const head=["Cis.pol","Popis","Jakost","Mnozstvi","MJ","Cenik.cena","Sleva","Jedn.cena","Celk.cena","Skup.vyr.","JePoplRec","IDVazby"].join("\t");
+  return head+"\n"+q.rows.map(r=>[t(r.code),t(r.desc),t("I."),r.qty,t(r.mjExport||r.mj),r.unit,0,r.unit,r.total,t(r.grp),0,-1].join("\t")).join("\n");
+}
+function clearForm(){
+  stopInputs().forEach(i=>{ i.value=""; delete i.dataset.lat; delete i.dataset.lng; delete i.dataset.text; });
+  $("vias").innerHTML=""; $("hrQty").value=0; delete $("origin").dataset.branchId; syncPricing(); drawn.clearLayers(); lastRoutes=null; returnRoute=null;
+  $("results").innerHTML='<div class="empty">Zadejte trasu a klikněte na „Spočítat dopravu“.</div>'; $("quote").style.display="none"; $("qtools").style.display="none"; $("links").style.display="none"; setStatus(""); map.setView([49.8,15.5],7);
+}
+async function copyQuote(){
+  if(!lastRoutes) return;
+  const t=quoteTSV();
+  try{ await navigator.clipboard.writeText(t); }
+  catch(e){ const ta=document.createElement("textarea"); ta.value=t; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); }
+  $("copied").textContent="Zkopírováno - vložte Ctrl+V do systému."; const b=$("copyBtn"); b.classList.add("done"); b.textContent="✓ Zkopírováno"; setTimeout(()=>{b.classList.remove("done");b.textContent="📋 Kopírovat kalkulaci do schránky";},2500);
+}
+
+</script>
+</body>
+</html>
