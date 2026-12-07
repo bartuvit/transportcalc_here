@@ -733,7 +733,10 @@ async function calc(){
     const o=pts[0], d=pts[pts.length-1], vias=pts.slice(1,-1);
     // režim povolení: pobočka má povolení vjezdu do Prahy a trasa se Prahy dotýká → počítá se jako do 12 t
     const fullW=+$("weight").value;
-    const permitMode=hasPermit(originBranch())&&$("permit").checked&&fullW>PERMIT_WEIGHT&&pts.some(p=>inPrague(p.lat,p.lng));
+    // DOČASNĚ VYPNUTO: povolení platí jen pro vjezd kvůli vykládce v zóně, ne pro průjezd – bez hranic zóny 12 t
+    // nelze rozlišit, proto se do doplnění polygonu zóny počítá vše s plnou hmotností (legální, ale u cílů v zóně delší)
+    const PERMIT_ZONE_READY=false;
+    const permitMode=PERMIT_ZONE_READY&&hasPermit(originBranch())&&$("permit").checked&&fullW>PERMIT_WEIGHT&&pts.some(p=>inPrague(p.lat,p.lng));
     permitInfo=permitMode?{checks:[]}:null;
     const common=`&return=summary,polyline&routingMode=fast&departureTime=any&lang=cs&units=metric`
       + ($("avoidToll").checked?"&avoid[features]=tollRoad":"") + vehicleParams(permitMode?PERMIT_WEIGHT:null) + `&apiKey=${API_KEY}`;

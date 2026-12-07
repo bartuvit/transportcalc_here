@@ -135,9 +135,23 @@
   <section class="sec" id="sec-usage">
     <div class="desc"><span>Počet dotazů na HERE API odeslaných z kalkulátoru <b>všemi uživateli dohromady</b> (počítá se v kalkulátoru a ukládá do databáze). Oficiální čerpání je v HERE platformě (Management → Usage, se zpožděním až 2 dny).</span><a class="btn" href="https://platform.here.com/management/usage" target="_blank" rel="noopener">Otevřít HERE Usage ↗</a></div>
     <div class="card">
-      <table><thead><tr><th>Služba</th><th class="n">Dnes</th><th class="n">Posledních 7 dní</th><th class="n">Tento měsíc</th><th class="n">Limit zdarma / měsíc</th><th class="n">Čerpání</th></tr></thead><tbody id="utable"></tbody></table>
-      <p class="hint">Limity: Routing Truck 5 000, Autosuggest 5 000, Geocode &amp; Reverse Geocode 30 000, Raster Tile 30 000, Advanced Raster Tile (vrstva omezení) 30 000 transakcí měsíčně. Jedna kalkulace = 2 dotazy routingu (tam + zpět).</p>
+      <b style="font-size:13px" id="uperiod"></b>
+      <table style="margin-top:10px"><thead><tr><th>Služba</th><th class="n">Dnes</th><th class="n">Posledních 7 dní</th><th class="n">HERE stav k <span id="uasof">–</span></th><th class="n">+ od té doby (kalkulátor)</th><th class="n">Období celkem</th><th class="n">Limit zdarma</th><th class="n">Čerpání</th></tr></thead><tbody id="utable"></tbody></table>
+      <p class="hint">HERE účtuje po kalendářních měsících: zdarma kvóta se 1. každého měsíce obnoví. „Období celkem" = oficiální stav z HERE Usage (zadaný níže) + dotazy, které kalkulátor napočítal ode dne následujícího po tomto stavu. Limity: Routing Truck 5 000, Autosuggest 5 000, Geocode 30 000, Raster Tile 30 000, Advanced Raster Tile 30 000. Jedna kalkulace = 2 dotazy routingu (tam + zpět), u tras s povolením do Prahy 4.</p>
       <div class="tools"><button class="btn danger" onclick="resetUsage()">Vynulovat počítadlo</button><span class="msg" id="msgU"></span></div>
+    </div>
+    <div class="card">
+      <b style="font-size:13px">Srovnat s HERE Usage</b>
+      <p class="hint" style="margin:4px 0 10px">Opište hodnoty „Billable usage" z HERE Usage za aktuální měsíc a datum, ke kterému platí (HERE má zpoždění až 2 dny, berte proto datum o 2 dny zpět). Od tohoto data dál se přičítá naše počítadlo.</p>
+      <div class="grid" style="grid-template-columns:repeat(6,1fr)">
+        <div><label style="margin-top:0">Stav k datu</label><input type="date" id="uo_asof"></div>
+        <div><label style="margin-top:0">Routing Truck</label><input type="number" id="uo_routing" min="0"></div>
+        <div><label style="margin-top:0">Autosuggest</label><input type="number" id="uo_autosuggest" min="0"></div>
+        <div><label style="margin-top:0">Geocode</label><input type="number" id="uo_geocode" min="0"></div>
+        <div><label style="margin-top:0">Raster Tile</label><input type="number" id="uo_tile" min="0"></div>
+        <div><label style="margin-top:0">Advanced Raster Tile</label><input type="number" id="uo_tileAdv" min="0"></div>
+      </div>
+      <div class="tools"><button class="primary" onclick="saveOffset()">Uložit stav z HERE</button><span class="msg" id="msgUO"></span></div>
     </div>
     <div class="card">
       <b style="font-size:13px">Po dnech (posledních 14 dní)</b>
@@ -426,18 +440,32 @@ function importAll(inp){
 // ----- využití API -----
 const USAGE_KEY="dek_here_usage";
 const USVC=[["routing","Routing Truck",5000],["autosuggest","Autosuggest",5000],["geocode","Geocode & Reverse Geocode",30000],["tile","Raster Tile (mapa)",30000],["tileAdv","Advanced Raster Tile (omezení)",30000]];
+let usageOffset=null;
+async function loadOffset(){ try{ const d=await db.collection("usage_offset").doc("current").get(); usageOffset=d.exists?d.data():null; }catch(e){ usageOffset=null; } }
+async function saveOffset(){
+  const asOf=$("uo_asof").value; if(!asOf){ alert("Zadejte datum, ke kterému stav z HERE platí."); return; }
+  const o={asOf,month:asOf.slice(0,7)}; USVC.forEach(([k])=>o[k]=+$("uo_"+k).value||0);
+  try{ await db.collection("usage_offset").doc("current").set(o); usageOffset=o; flash("msgUO","Uloženo."); renderUsage(); }catch(e){ alert(e.message); }
+}
 async function renderUsage(){
   if(!auth.currentUser) return;
   let u={};
   try{ const from=new Date(Date.now()-95*864e5).toISOString().slice(0,10); const q=await db.collection("usage").where(firebase.firestore.FieldPath.documentId(),">=",from).get(); q.forEach(d=>{ u[d.id]=d.data(); }); }catch(e){ console.warn(e); }
+  if(usageOffset===null) await loadOffset();
   const today=new Date().toISOString().slice(0,10), month=today.slice(0,7), d7=new Date(Date.now()-6*864e5).toISOString().slice(0,10);
-  const sum=(svc,from)=>Object.entries(u).filter(([k])=>k>=from).reduce((a,[,v])=>a+(v[svc]||0),0);
-  $("utable").innerHTML=USVC.map(([k,n,lim])=>{ const m=sum(k,month+"-01"), pct=Math.round(m/lim*1000)/10;
-    return `<tr><td>${n}</td><td class="n">${sum(k,today).toLocaleString("cs-CZ")}</td><td class="n">${sum(k,d7).toLocaleString("cs-CZ")}</td><td class="n"><b>${m.toLocaleString("cs-CZ")}</b></td><td class="n">${lim.toLocaleString("cs-CZ")}</td><td class="n" style="color:${pct>80?"var(--red)":pct>50?"var(--warn)":"var(--ok)"};font-weight:600">${pct} %</td></tr>`; }).join("");
+  const dlast=new Date(+today.slice(0,4),+today.slice(5,7),0).getDate();
+  $("uperiod").textContent=`Zúčtovací období HERE: 1. ${+today.slice(5,7)}. – ${dlast}. ${+today.slice(5,7)}. ${today.slice(0,4)}`;
+  const off=(usageOffset&&usageOffset.month===month)?usageOffset:null;
+  $("uasof").textContent=off?off.asOf.split("-").reverse().join(". ")+".":"– (nezadáno)";
+  if(off){ $("uo_asof").value=off.asOf; USVC.forEach(([k])=>$("uo_"+k).value=off[k]||0); } else { $("uo_asof").value=today; }
+  const sum=(svc,from,to)=>Object.entries(u).filter(([k])=>k>=from&&(!to||k<=to)).reduce((a,[,v])=>a+(v[svc]||0),0);
+  $("utable").innerHTML=USVC.map(([k,n,lim])=>{ const base=off?(off[k]||0):0, since=off?sum(k,nextDay(off.asOf)):sum(k,month+"-01"), m=base+since, pct=Math.round(m/lim*1000)/10;
+    return `<tr><td>${n}</td><td class="n">${sum(k,today).toLocaleString("cs-CZ")}</td><td class="n">${sum(k,d7).toLocaleString("cs-CZ")}</td><td class="n">${off?base.toLocaleString("cs-CZ"):"–"}</td><td class="n">${since.toLocaleString("cs-CZ")}</td><td class="n"><b>${m.toLocaleString("cs-CZ")}</b></td><td class="n">${lim.toLocaleString("cs-CZ")}</td><td class="n" style="color:${pct>80?"var(--red)":pct>50?"var(--warn)":"var(--ok)"};font-weight:600">${pct} %</td></tr>`; }).join("");
   const days=Object.keys(u).sort().reverse().slice(0,14);
   $("udays").innerHTML=days.map(k=>{ const v=u[k], t=Object.values(v).reduce((a,b)=>a+b,0);
     return `<tr><td class="code">${k}</td><td class="n">${v.routing||0}</td><td class="n">${v.autosuggest||0}</td><td class="n">${v.geocode||0}</td><td class="n">${v.tile||0}</td><td class="n">${v.tileAdv||0}</td><td class="n"><b>${t}</b></td></tr>`; }).join("")||'<tr><td colspan="7" class="hint">Zatím žádné dotazy.</td></tr>';
 }
+function nextDay(d){ const t=new Date(d+"T12:00:00Z"); t.setUTCDate(t.getUTCDate()+1); return t.toISOString().slice(0,10); }
 async function resetUsage(){ if(!confirm("Vynulovat počítadlo dotazů (pro všechny uživatele)?")) return;
   try{ const q=await db.collection("usage").get(); const b=db.batch(); q.forEach(d=>b.delete(d.ref)); await b.commit(); }catch(e){ alert(e.message); } renderUsage(); flash("msgU","Vynulováno."); }
 window.addEventListener("hashchange",renderUsage);
