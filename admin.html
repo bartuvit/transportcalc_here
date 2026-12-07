@@ -75,6 +75,7 @@
   .dlg .actions{display:flex;justify-content:flex-end;gap:8px;margin:20px -24px 0;padding:14px 24px 0;border-top:1px solid var(--line);background:#f9fafb}
   .geo{font-size:11px;color:var(--muted);margin-top:5px;min-height:14px}
   @media (max-width:760px){body{grid-template-columns:1fr}aside{position:static;height:auto}}
+  .perm{display:inline-block;font-size:11px;color:#1f7a3a;background:#e4f3e8;border-radius:4px;padding:1px 6px;margin-top:3px}
 </style>
 </head>
 <body>
@@ -189,6 +190,7 @@
   </div>
   <div class="geo" id="b_geo"></div>
   <label class="check"><input type="checkbox" id="b_ext"> pouze externí dopravce (informativní štítek)</label>
+  <label class="check"><input type="checkbox" id="b_perm"> <b>povolení vjezdu do Prahy</b> – auta pobočky smí do zóny zákazu nad 12 t (trasy v Praze se počítají jako do 12 t, mosty se kontrolují s plnou hmotností)</label>
   <div class="actions"><button class="btn" onclick="closeM('bmodal')">Zrušit</button><button class="primary inline" onclick="saveBranch()">Uložit</button></div>
 </div></div>
 
@@ -289,11 +291,13 @@ function saveSettings(){ settings={fuelOn:$("fuelOn").checked,fuelRate:+$("fuelR
 const REGIONS={R100:"Středočeský + Praha",R300:"Moravskoslezský+Zlín",R400:"Severočeský",R600:"Jihočeský+Západoč.",R700:"Jihomoravský+Vysoč.",R800:"Východočeský+Olom."};
 function fillRegions(){ const s=$("rfilter"); if(!s||s.options.length>1) return; Object.entries(REGIONS).forEach(([k,v])=>{ const o=document.createElement("option"); o.value=k; o.textContent=`${k} – ${v}`; s.appendChild(o); }); }
 const fp=(p,keys)=>p?keys.map(k=>p[k]??"–").join(" / "):'<span style="color:#c9ccd1">–</span>';
+const PERMIT_DEFAULT=["P100","P135","P150","P170"];
+const hasPermit=b=>b.praguePermit!==undefined?!!b.praguePermit:PERMIT_DEFAULT.includes(String(b.id).toUpperCase());
 function renderBranches(){
   fillRegions();
   const q=($("bfilter")?.value||"").trim().toLowerCase(), rq=$("rfilter")?.value||"";
   const list=branches.filter(b=>(!q||b.name.toLowerCase().includes(q)||String(b.id).toLowerCase().includes(q))&&(!rq||b.region===rq));
-  $("btable").innerHTML=list.map(b=>`<tr><td class="code">${esc(b.id)}</td><td><a class="nm" onclick="openBranch('${b.id}')">${esc(b.name)}</a>${b.external?'<br><span class="ext">pouze externí dopravce</span>':""}</td>
+  $("btable").innerHTML=list.map(b=>`<tr><td class="code">${esc(b.id)}</td><td><a class="nm" onclick="openBranch('${b.id}')">${esc(b.name)}</a>${b.external?'<br><span class="ext">pouze externí dopravce</span>':""}${hasPermit(b)?'<br><span class="perm">🅿 povolení vjezdu Praha</span>':""}</td>
     <td class="code">${esc(b.region||"")}</td><td style="color:var(--muted)">${esc(REGIONS[b.region]||"")}</td><td style="font-size:12px">${esc(b.address)}</td>
     <td style="white-space:nowrap;font-size:11px">${b.lat?`${(+b.lat).toFixed(6)}<br>${(+b.lng).toFixed(6)}`:'<span style="color:var(--red)">bez souřadnic</span>'}</td>
     <td class="act"><button class="ed" title="Upravit" onclick="openBranch('${b.id}')">✎</button><button title="Smazat" onclick="delBranch('${b.id}')">🗑</button></td></tr>`).join("");
@@ -328,7 +332,7 @@ function openBranch(id){
   const b=id?branches.find(x=>x.id===id):null, p=(b&&b.prices)||{};
   $("btitle").textContent=b?"Upravit pobočku":"Nová pobočka";
   $("b_id").value=b?b.id:""; $("b_code").value=b?b.id:""; $("b_region").value=b?(b.region||""):""; $("b_regionName").value=b?(REGIONS[b.region]||""):"";
-  $("b_region").oninput=()=>{ $("b_regionName").value=REGIONS[$("b_region").value.trim().toUpperCase()]||""; }; $("b_name").value=b?b.name:""; $("b_addr").value=b?b.address:""; $("b_ext").checked=b?!!b.external:false;
+  $("b_region").oninput=()=>{ $("b_regionName").value=REGIONS[$("b_region").value.trim().toUpperCase()]||""; }; $("b_name").value=b?b.name:""; $("b_addr").value=b?b.address:""; $("b_ext").checked=b?!!b.external:false; $("b_perm").checked=b?hasPermit(b):false;
   $("b_lat").value=b&&b.lat?b.lat:""; $("b_lng").value=b&&b.lng?b.lng:""; $("b_geo").textContent="";
   $("bmodal").classList.add("open"); $("b_name").focus();
 }
@@ -349,7 +353,7 @@ async function saveBranch(){
   if(!$("b_lat").value||!$("b_lng").value) await geoBranchAddr();
   const old=branches.find(x=>x.id===oldId)||{};
   const prices=old.prices||{hr:{...PDEFS.hr},dodavka:{...PDEFS.dodavka}};
-  const b={...old,id:code,name,region:$("b_region").value.trim().toUpperCase(),address,lat:+$("b_lat").value||null,lng:+$("b_lng").value||null,external:$("b_ext").checked,prices};
+  const b={...old,id:code,name,region:$("b_region").value.trim().toUpperCase(),address,lat:+$("b_lat").value||null,lng:+$("b_lng").value||null,external:$("b_ext").checked,praguePermit:$("b_perm").checked,prices};
   const i=branches.findIndex(x=>x.id===oldId); if(i>=0) branches[i]=b; else branches.push(b);
   store("branches",branches); renderBranches(); closeM("bmodal");
 }

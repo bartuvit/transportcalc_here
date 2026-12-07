@@ -202,6 +202,9 @@
   pre{background:var(--field);border:1px solid var(--line);padding:8px;border-radius:6px;white-space:pre-wrap;word-break:break-all;font-size:11px;max-height:260px;overflow:auto;color:var(--ink)}
   .marker-pin{width:28px;height:28px;border-radius:50%;color:#fff;font-weight:700;font-size:12px;display:grid;place-items:center;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)}
   .empty{font-size:13px;color:var(--muted);text-align:center;padding:26px 10px}
+  .check.perm{background:#e4f3e8;border:1px solid #b9dcc3;border-radius:6px;padding:7px 10px;margin:0 0 8px;font-size:12px}
+  .permnote{font-size:12px;padding:8px 10px;border-radius:6px;margin:8px 0 0;background:#e4f3e8;border:1px solid #b9dcc3}
+  .permnote.bad{background:#fde8e9;border-color:#f3b3b7}
 </style>
 </head>
 <body class="locked">
@@ -248,6 +251,7 @@
     <h3 class="sec">Vozidlo</h3>
     <label>Zvolte vozidlo</label>
     <div class="vavail" id="vavail"></div>
+    <label class="check perm" id="permRow" style="display:none"><input type="checkbox" id="permit" checked> <b>🅿 Povolení vjezdu do Prahy</b> – pobočka <span id="permBranch"></span> má povolení, trasy v Praze se počítají jako do 12 t (mosty se ověří s plnou hmotností)</label>
     <div class="seg" id="presets"></div>
     <div class="vsum" id="vsum"></div>
     <div id="vfields" style="display:none">
@@ -445,6 +449,12 @@ function renderBranches(){
   $("fuelInfo").value=settings.fuelOn?`zapnutý, ${settings.fuelRate} Kč/km`:"vypnutý";
   syncPricing();
 }
+const PERMIT_DEFAULT=["P100","P135","P150","P170"], PERMIT_WEIGHT=11999;
+const hasPermit=b=>!!b&&(b.praguePermit!==undefined?!!b.praguePermit:PERMIT_DEFAULT.includes(String(b.id).toUpperCase()));
+// hranice Prahy (zjednodušený polygon) – rozhoduje, zda se uplatní režim povolení
+const PRAGUE=[[50.16,14.31],[50.175,14.42],[50.17,14.53],[50.14,14.62],[50.10,14.70],[50.05,14.70],[50.02,14.63],[50.00,14.58],[49.998,14.50],[49.995,14.44],[49.94,14.40],[49.96,14.33],[49.99,14.27],[50.03,14.26],[50.06,14.24],[50.10,14.23],[50.14,14.27]];
+function inPrague(lat,lng){ let ins=false; for(let i=0,j=PRAGUE.length-1;i<PRAGUE.length;j=i++){ const [yi,xi]=PRAGUE[i],[yj,xj]=PRAGUE[j]; if(((yi>lat)!==(yj>lat))&&(lng<(xj-xi)*(lat-yi)/(yj-yi)+xi)) ins=!ins; } return ins; }
+let permitInfo=null;
 function originBranch(){
   const o=$("origin"), v=o.value.trim().toLowerCase(); if(!v) return null;
   return branches.find(b=>b.id===o.dataset.branchId) || branches.find(b=>b.name.toLowerCase()===v||String(b.id).toLowerCase()===v) || null;
@@ -453,6 +463,7 @@ function syncPricing(){
   const b=originBranch();
   $("priceInfo").value=b?b.name+(b.external?" – pouze externí dopravce":""):"– start trasy není pobočka, ceny zadejte ručně –";
   $("priceInfo").classList.toggle("warn",!!(b&&b.external));
+  const pm=hasPermit(b); $("permRow").style.display=pm?"":"none"; if(pm) $("permBranch").textContent=b.id;
   renderPresets();
 }
 function applyBranchPricing(){
@@ -700,9 +711,9 @@ function decodeFlex(s){
   while(pos<s.length){lat+=readS();lng+=readS();if(third)z+=readS();out.push([lat/prec,lng/prec]);}
   return out;
 }
-function vehicleParams(){
+function vehicleParams(weight){
   const p=new URLSearchParams();
-  p.set("vehicle[grossWeight]",$("weight").value); p.set("vehicle[height]",$("height").value);
+  p.set("vehicle[grossWeight]",weight||$("weight").value); p.set("vehicle[height]",$("height").value);
   p.set("vehicle[width]",$("width").value); p.set("vehicle[length]",$("length").value);
   p.set("vehicle[axleCount]",$("axles").value); p.set("vehicle[type]",$("vtype").value);
   const v=curVehicle(); if(v&&v.trailers) p.set("vehicle[trailerCount]",v.trailers);
@@ -718,8 +729,12 @@ async function calc(){
     if(inputs.length<2) throw new Error("Zadejte odkud a kam.");
     const pts=[]; for(const i of inputs) pts.push(await resolveStop(i));
     const o=pts[0], d=pts[pts.length-1], vias=pts.slice(1,-1);
+    // režim povolení: pobočka má povolení vjezdu do Prahy a trasa se Prahy dotýká → počítá se jako do 12 t
+    const fullW=+$("weight").value;
+    const permitMode=hasPermit(originBranch())&&$("permit").checked&&fullW>PERMIT_WEIGHT&&pts.some(p=>inPrague(p.lat,p.lng));
+    permitInfo=permitMode?{checks:[]}:null;
     const common=`&return=summary,polyline&routingMode=fast&departureTime=any&lang=cs&units=metric`
-      + ($("avoidToll").checked?"&avoid[features]=tollRoad":"") + vehicleParams() + `&apiKey=${API_KEY}`;
+      + ($("avoidToll").checked?"&avoid[features]=tollRoad":"") + vehicleParams(permitMode?PERMIT_WEIGHT:null) + `&apiKey=${API_KEY}`;
     let url=`${ROUTER}?transportMode=truck&origin=${o.lat},${o.lng}&destination=${d.lat},${d.lng}`
       + vias.map(v=>`&via=${v.lat},${v.lng}`).join("") + ($("alts").checked?"&alternatives=2":"") + common;
     $("req").textContent=url.replace(API_KEY,"…apiKey…");
@@ -763,11 +778,36 @@ async function calc(){
       return {len:route.sections.reduce((a,s)=>a+s.summary.length,0), dur:route.sections.reduce((a,s)=>a+s.summary.duration,0),
               notices:[...new Set(route.sections.flatMap(s=>(s.notices||[]).map(noticeText)))]};
     });
+    if(permitMode){
+      setStatus("Ověřuji mosty a limity s plnou hmotností…");
+      await checkPermitRoute("tam",j.routes[0],o,d,fullW);
+      if(returnRoute) await checkPermitRoute("zpět",{sections:[{polyline:null}],coords:returnRoute.coords},d,o,fullW);
+    }
     selRoute=0; renderResults(); showMapTiles(); map.fitBounds(bounds.pad(0.08),{maxZoom:15});
     $("results").closest(".card").scrollIntoView({behavior:"smooth",block:"start"});
     setStatus(`Hotovo – ${j.routes.length} trasa/y tam${$("roundTrip").checked?(returnRoute?", trasa zpět spočítána samostatně (čárkovaně)":", trasu zpět se nepodařilo spočítat – km zpět odhadnuty jako tam"):""}, vozidlo: ${presetName()}.`);
   }catch(e){ setStatus(e.message,true); }
   finally{ btn.disabled=false; }
+}
+// kontrola trasy spočítané jako 12 t: stejná trasa (via body) s plnou hmotností → HERE vypíše porušené úseky;
+// zóna 12 t (max 12 000 kg) je kryta povolením, jakýkoli jiný limit (most, podjezd) je skutečný problém
+async function checkPermitRoute(dir,route,from,to,fullW){
+  try{
+    const coords=route.coords||route.sections.flatMap(s=>decodeFlex(s.polyline)); const n=coords.length;
+    const vias=[0.2,0.4,0.6,0.8].map(f=>coords[Math.floor(n*f)]).map(p=>`&via=${p[0].toFixed(5)},${p[1].toFixed(5)}!passThrough=true`).join("");
+    const url=`${ROUTER}?transportMode=truck&origin=${from.lat},${from.lng}&destination=${to.lat},${to.lng}${vias}&return=summary&spans=notices,names,length&routingMode=fast&departureTime=any&lang=cs&units=metric`
+      + ($("avoidToll").checked?"&avoid[features]=tollRoad":"") + vehicleParams(fullW) + `&apiKey=${API_KEY}`;
+    apiLog("routing"); const r=await fetch(url), j=await r.json(); if(!r.ok||!j.routes||!j.routes.length) throw new Error("kontrola se nezdařila");
+    const bad=[], zone=[];
+    j.routes[0].sections.forEach(sec=>(sec.spans||[]).forEach(sp=>(sp.notices||[]).forEach(i=>{
+      const nt=sec.notices[i]||{}, name=(sp.names||[]).map(q=>q.value)[0]||"bez názvu";
+      (nt.details||[]).forEach(dt=>{
+        if(dt.maxGrossWeight){ (dt.maxGrossWeight<=12000?zone:bad).push(`${name} (max ${(dt.maxGrossWeight/1000).toLocaleString("cs")} t, ${sp.length} m)`); }
+        else if(dt.type&&dt.type!=="violatedTransportMode"&&/weight|height|width|length|axle|restriction/i.test(dt.type+(dt.cause||""))) bad.push(`${name}: ${dt.cause||dt.type}`);
+      });
+    })));
+    permitInfo.checks.push({dir,bad:[...new Set(bad)],zone:[...new Set(zone)]});
+  }catch(e){ permitInfo.checks.push({dir,error:e.message}); }
 }
 function renderResults(){
   const rt=lastRoutes[selRoute], rt2=$("roundTrip").checked?(returnRoute||{len:rt.len,dur:rt.dur}):null;
@@ -780,12 +820,16 @@ function renderResults(){
       <div class="stat"><small>Odhadovaný čas${rt2?" (tam i zpět)":""}</small><b>${fmtTime(dur)}</b></div>
     </div>
     ${notices.length?`<div class="notice">⚠ ${notices.join("; ")}</div>`:""}
+    ${permitInfo?permitInfo.checks.map(c=>c.error?`<div class="permnote bad">🅿 ${c.dir}: trasa počítána s povolením vjezdu do Prahy (do 12 t), kontrolu plnou hmotností se nepodařilo provést.</div>`
+      :c.bad.length?`<div class="permnote bad">🅿 ${c.dir}: trasa počítána s povolením vjezdu do Prahy (do 12 t), <b>ale s plnou hmotností ${(+$("weight").value/1000).toLocaleString("cs")} t porušuje limit</b>: ${esc(c.bad.join("; "))}. Ověřte průjezdnost.</div>`
+      :`<div class="permnote">🅿 ${c.dir}: trasa počítána s povolením vjezdu do Prahy (do 12 t). Kontrola s plnou hmotností: ${c.zone.length?"pouze zóna 12 t ("+esc(c.zone.join(", "))+")":"bez omezení"}, mosty a podjezdy v pořádku.</div>`).join(""):""}
     <div class="alts">${lastRoutes.map((r,i)=>`<button type="button" class="${i===selRoute?"on":""}" style="--c:${COLORS[i]||"#888"}" onclick="selectRoute(${i})"><i></i>${i===0?"hlavní trasa":"alternativa "+i} · ${fmtKm(r.len)} tam · ${fmtTime(r.dur)}</button>`).join("")}</div>`;
   renderQuote();
 }
 function selectRoute(i){ selRoute=i; renderResults(); lines.forEach((l,k)=>l.setStyle({weight:k===i?6:4,opacity:k===i?.95:.45})); if(lines[i]) lines[i].bringToFront(); }
 ["rate","minPrice","hrPrice","hrQty"].forEach(id=>$(id).addEventListener("input",()=>{ if(lastRoutes) renderResults(); }));
 $("roundTrip").addEventListener("change",()=>{ if(lastRoutes) calc(); });
+$("permit").addEventListener("change",()=>{ if(lastRoutes) calc(); });
 
 // ----- kalkulace ceny -----
 function quoteFor(lenM){
