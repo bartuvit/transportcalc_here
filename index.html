@@ -795,7 +795,7 @@ async function checkPermitRoute(dir,route,from,to,fullW){
   try{
     const coords=route.coords||route.sections.flatMap(s=>decodeFlex(s.polyline)); const n=coords.length;
     const vias=[0.2,0.4,0.6,0.8].map(f=>coords[Math.floor(n*f)]).map(p=>`&via=${p[0].toFixed(5)},${p[1].toFixed(5)}!passThrough=true`).join("");
-    const url=`${ROUTER}?transportMode=truck&origin=${from.lat},${from.lng}&destination=${to.lat},${to.lng}${vias}&return=summary&spans=notices,names,length&routingMode=fast&departureTime=any&lang=cs&units=metric`
+    const url=`${ROUTER}?transportMode=truck&origin=${from.lat},${from.lng}&destination=${to.lat},${to.lng}${vias}&return=summary,polyline&spans=notices,names,length&routingMode=fast&departureTime=any&lang=cs&units=metric`
       + ($("avoidToll").checked?"&avoid[features]=tollRoad":"") + vehicleParams(fullW) + `&apiKey=${API_KEY}`;
     apiLog("routing"); const r=await fetch(url), j=await r.json(); if(!r.ok||!j.routes||!j.routes.length) throw new Error("kontrola se nezdařila");
     const bad=[], zone=[];
