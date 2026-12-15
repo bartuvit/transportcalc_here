@@ -252,7 +252,7 @@
   </div>
 
   <div class="card">
-    <details class="fold" id="priceFold"><summary><span id="priceTitle">Ceník depa</span></summary><div class="in" id="priceTables"></div></details>
+    <details class="fold" id="priceFold" open><summary><span id="priceTitle">Ceník depa</span></summary><div class="in" id="priceTables"></div></details>
     <details class="fold"><summary>Pravidla nacenění</summary><div class="in" id="rules"></div></details>
   </div>
 
@@ -809,7 +809,7 @@ function quote(){
       :(state.dest.zip?`PSČ ${fmtZip(state.dest.zip)} není v žádné zóně – doprava podléhá individuálnímu nacenění.`:"U adresy se nepodařilo určit PSČ – zadejte PSČ ručně."),warn};
     const ci=curCatIdx(), cats=s.weightCats;
     if(ci===-1) return {need:`Celková hmotnost strojů ${fmtKg(totalKg())} je nad nejvyšší váhovou kategorií (${cats[cats.length-1].label}) – individuální nacenění.`,warn};
-    if(ci==null) return {need:"Vyberte stroj nebo váhovou kategorii.",warn};
+    if(ci==null) return {need:"Vyberte stroj nebo váhovou kategorii – cena se vždy určí podle celkové hmotnosti strojů.",warn,zoneInfo:true};
     const trips=(state.tripIn?1:0)+(state.tripOut?1:0)||1, n=machineCount(), unit=+z.prices[ci]||0;
     const what=state.tripIn&&state.tripOut?"závoz + svoz":(state.tripOut?"svoz":"závoz"), auto=catAuto();
     if(state.catManual!=null&&auto!=null&&auto!==state.catManual) warn.push(`Váhová kategorie je zvolena ručně (${cats[ci].label}); podle hmotnosti strojů ${fmtKg(totalKg())} vychází ${auto>=0?cats[auto].label:"nad nejvyšší kategorii – individuální nacenění"}.`);
@@ -891,6 +891,15 @@ function renderMachines(){
 function renderResult(){
   const q=quote(), box=$("result"), d=curDepot(), z=curZone();
   const warn=(q.warn||[]).map(w=>`<div class="note">⚠ ${esc(w)}</div>`).join("");
+  if(q.need&&q.zoneInfo&&d&&z){ // adresa je určena, stroj ještě ne → rovnou ceník zóny (stránka funguje i bez výběru stroje)
+    const cats=cfg.settings.weightCats, s=cfg.settings;
+    box.innerHTML=`<div class="stats">
+      <div class="stat"><small>Depo</small><b>${esc(d.name)}</b></div>
+      <div class="stat"><small>Zóna</small><b>${zb(z.id)}</b></div>
+      <div class="stat"><small>PSČ</small><b>${state.dest.zip?fmtZip(state.dest.zip):"–"}</b></div></div>
+      <div class="pricebox">${cats.map((c,i)=>`<div class="pline"><span>Doprava jedním směrem – ${esc(c.label)}<span class="d">depo ${esc(d.name)}, zóna ${esc(z.id)}</span></span><b>${fmtCzk(z.prices[i]||0)}</b></div>`).join("")}</div>
+      <p class="hint" style="margin-top:10px">Ceny bez DPH za jednu cestu (závoz nebo svoz). ${+s.handlingFee>0?`K tomu manipulace ${fmtCzk(s.handlingFee)} za stroj`:""}${s.fuelOn&&+s.fuelPct>0?`${+s.handlingFee>0?" a p":"P"}alivový příplatek ${esc(s.fuelPct)} %`:""}. Vyberte stroj a spočítá se celková cena včetně manipulace.</p>${warn}`;
+    return; }
   if(q.need){ box.innerHTML=`<div class="empty">${esc(q.need)}</div>${warn}`; return; }
   const noCodes=q.rows.some(r=>!r.code);
   box.innerHTML=`<div class="stats">
