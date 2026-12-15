@@ -143,6 +143,22 @@
   table.pt th,table.pt td{padding:7px 8px;border-bottom:1px solid var(--line2);text-align:right;white-space:nowrap}
   table.pt th:first-child,table.pt td:first-child{text-align:left}
   table.pt thead th{font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);font-weight:600;border-bottom:1px solid var(--line)}
+  .pdepot{font:inherit;font-size:14px;font-weight:600;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;color:inherit;max-width:190px}
+  .seg.sm{flex-wrap:nowrap}.seg.sm button{flex:none;font-size:12px;padding:5px 10px}
+  .ptw{overflow-x:auto}
+  table.pt2{width:100%;border-collapse:separate;border-spacing:0;font-size:14px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  table.pt2 th,table.pt2 td{padding:11px 10px;text-align:center;white-space:nowrap;border-right:1px solid #fff;border-bottom:1px solid #fff}
+  table.pt2 thead th{background:color-mix(in srgb,var(--zc,#64748b) 30%,#fff);font-size:15px;font-weight:700;line-height:1.2}
+  table.pt2 thead th small{display:block;font-size:10px;font-weight:600;letter-spacing:.03em;text-transform:uppercase;color:var(--red)}
+  table.pt2 thead th:first-child{background:#cfe3ee;font-size:13px;text-align:right}
+  table.pt2 tbody th{background:#cfe3ee;text-align:right;font-weight:700;font-size:13px}
+  table.pt2 td{background:color-mix(in srgb,var(--zc) 15%,#fff);cursor:pointer}
+  table.pt2 td:hover{filter:brightness(.95)}
+  table.pt2 td.cz{font-weight:600}
+  table.pt2 thead th.cur{box-shadow:inset 0 -4px 0 var(--zc)}
+  table.pt2 tr.cur th{background:#a9cde2}
+  table.pt2 td.cur{background:color-mix(in srgb,var(--zc) 40%,#fff);font-weight:800;outline:2px solid var(--zc);outline-offset:-2px}
+  .psub{margin:16px 0 6px;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
   table.pt .zb{display:inline-block;min-width:24px;text-align:center;padding:1px 6px;border-radius:5px;color:#fff;background:var(--zc);font-size:12px;letter-spacing:0}
   table.pt .zb.light{color:#1f2328}
   table.pt tr.cur td{background:#fafbfc}
@@ -214,7 +230,7 @@
       <select id="depot" onchange="onDepotChange()"></select>
 
       <label>Typ dopravy</label>
-      <div class="seg" id="modeSeg"><button type="button" data-m="zone" class="on">Závoz / svoz stroje</button><button type="button" data-m="hr">Auto s hydraulickou rukou</button></div>
+      <div class="seg" id="modeSeg"><button type="button" data-m="zone" class="on">Doprava stroje</button><button type="button" data-m="hr">Auto s hydraulickou rukou</button></div>
 
       <div id="zoneBox">
         <h3 class="sec">Stroje</h3>
@@ -225,7 +241,6 @@
         <div class="seg" id="catSeg"></div>
         <div class="row">
           <div><label>Počet strojů <span class="soft">(manipulace – lze přepsat)</span></label><input type="number" id="cnt" min="0" step="1" value="1"></div>
-          <div><label>Cesty</label><div class="checks"><label class="check"><input type="checkbox" id="tripIn" checked> závoz</label><label class="check"><input type="checkbox" id="tripOut"> svoz</label></div></div>
         </div>
       </div>
 
@@ -251,8 +266,13 @@
     <div class="card-b" id="result"><div class="empty">Zadejte adresu zákazníka nebo PSČ.</div></div>
   </div>
 
+  <div class="card" id="priceCard">
+    <div class="card-h"><div class="ic">🏷️</div><h2>Ceník dopravy</h2><select id="priceDepot" class="pdepot" aria-label="Depo"></select>
+      <div class="seg sm" id="vatSeg"><button type="button" data-v="0" class="on">bez DPH</button><button type="button" data-v="1">s DPH</button></div></div>
+    <div class="card-b" id="priceTables"></div>
+  </div>
+
   <div class="card">
-    <details class="fold" id="priceFold" open><summary><span id="priceTitle">Ceník depa</span></summary><div class="in" id="priceTables"></div></details>
     <details class="fold"><summary>Pravidla nacenění</summary><div class="in" id="rules"></div></details>
   </div>
 
@@ -362,7 +382,7 @@ async function doLoginGoogle(){ const m=$("l_msg"); m.textContent=""; if(!auth){
 function doLogout(){ if(auth) auth.signOut(); }
 
 // ----- stav zadání -----
-const state={dest:null,depotId:null,depotManual:false,mode:"zone",machines:[],catManual:null,cnt:1,cntManual:null,tripIn:true,tripOut:false,cont:1,tow:false,load:1,unload:1,route:null};
+const state={dest:null,depotId:null,depotManual:false,mode:"zone",machines:[],catManual:null,cnt:1,cntManual:null,cont:1,tow:false,load:1,unload:1,route:null};
 let destSeq=0;
 const curDepot=()=>cfg.depots.find(d=>d.id===state.depotId)||null;
 const destHit=()=>state.dest&&state.dest.zip?zipIndex.get(state.dest.zip)||null:null;
@@ -763,13 +783,11 @@ $("modeSeg").addEventListener("click",e=>{ const b=e.target.closest("button"); i
 $("catSeg").addEventListener("click",e=>{ const b=e.target.closest("button"); if(!b) return; const i=+b.dataset.i; state.catManual=(state.catManual===i&&catAuto()!=null)?null:i; render(); });
 $("contSeg").addEventListener("click",e=>{ const b=e.target.closest("button"); if(!b) return; state.cont=+b.dataset.c; render(); });
 $("cnt").addEventListener("input",()=>{ const v=$("cnt").value; if(selMachines().length) state.cntManual=v===""?null:Math.max(0,Math.round(+v||0)); else state.cnt=v; renderResult(); });
-$("tripIn").addEventListener("change",()=>{ state.tripIn=$("tripIn").checked; if(!state.tripIn&&!state.tripOut){ state.tripOut=true; } render(); });
-$("tripOut").addEventListener("change",()=>{ state.tripOut=$("tripOut").checked; if(!state.tripIn&&!state.tripOut){ state.tripIn=true; } render(); });
 $("tow").addEventListener("change",()=>{ state.tow=$("tow").checked; state.route=null; clearRoute(); setStatus(""); render(); });
 $("hrLoad").addEventListener("input",()=>{ state.load=Math.max(0,Math.round(+$("hrLoad").value||0)); renderResult(); });
 $("hrUnload").addEventListener("input",()=>{ state.unload=Math.max(0,Math.round(+$("hrUnload").value||0)); renderResult(); });
 function clearForm(){
-  ++destSeq; Object.assign(state,{dest:null,depotId:null,depotManual:false,mode:"zone",machines:[],catManual:null,cnt:1,cntManual:null,tripIn:true,tripOut:false,cont:1,tow:false,load:1,unload:1,route:null});
+  ++destSeq; Object.assign(state,{dest:null,depotId:null,depotManual:false,mode:"zone",machines:[],catManual:null,cnt:1,cntManual:null,cont:1,tow:false,load:1,unload:1,route:null});
   $("addr").value=""; $("mq").value=""; $("cnt").value=1; $("hrLoad").value=1; $("hrUnload").value=1; setNote(""); setStatus(""); clearRoute(); if(destMarker){ destMarker.remove(); destMarker=null; } if(unitLayer) unitLayer.clearLayers(); highlight(); render(); if(map) map.setView([49.8,15.5],8,{animate:false});
 }
 const setStatus=(t,err=false)=>{ $("status").textContent=t; $("status").className=err?"err":""; };
@@ -813,15 +831,14 @@ function quote(){
     const ci=curCatIdx(), cats=s.weightCats;
     if(ci===-1) return {need:`Celková hmotnost strojů ${fmtKg(totalKg())} je nad nejvyšší váhovou kategorií (${cats[cats.length-1].label}) – individuální nacenění.`,warn};
     if(ci==null) return {need:"Vyberte stroj nebo váhovou kategorii – cena se vždy určí podle celkové hmotnosti strojů.",warn,zoneInfo:true};
-    const trips=(state.tripIn?1:0)+(state.tripOut?1:0)||1, n=machineCount(), unit=+z.prices[ci]||0;
-    const what=state.tripIn&&state.tripOut?"závoz + svoz":(state.tripOut?"svoz":"závoz"), auto=catAuto();
+    const n=machineCount(), unit=+z.prices[ci]||0, auto=catAuto();
     if(state.catManual!=null&&auto!=null&&auto!==state.catManual) warn.push(`Váhová kategorie je zvolena ručně (${cats[ci].label}); podle hmotnosti strojů ${fmtKg(totalKg())} vychází ${auto>=0?cats[auto].label:"nad nejvyšší kategorii – individuální nacenění"}.`);
     const wide=ms.filter(x=>+x.m.wid>2.55);
     if(wide.length) warn.push(`${wide.map(x=>`${x.m.name} (šířka ${fmtM(x.m.wid)} m)`).join(", ")}: šířka nad 2,55 m – nadrozměrný náklad, ověřte individuální nacenění.`);
     const est=ms.filter(x=>x.m.ws==="typ"); if(est.length) warn.push(`${est.map(x=>x.m.name+(x.m.model?" "+x.m.model:"")).join(", ")}: hmotnost není u tohoto modelu na dek.cz uvedena, je převzata ze stejného typu stroje – ověřte ji.`);
-    transport=unit*trips;
-    rows.push({...it.transport,label:`Doprava (${what}) – depo ${d.name}, zóna ${z.id}`,det:`${cats[ci].label}${trips>1?` · ${trips} cesty × ${fmtCzk(unit)}`:""}`,qty:trips,unit,total:transport});
-    if(+s.handlingFee>0&&n>0) rows.push({...it.handling,label:"Manipulace stroje",det:`${n} ${plural(n,"stroj","stroje","strojů")}${trips>1?` × ${trips} cesty`:""} × ${fmtCzk(s.handlingFee)}`,qty:n*trips,unit:+s.handlingFee,total:n*trips*s.handlingFee});
+    transport=unit;
+    rows.push({...it.transport,label:`Doprava – depo ${d.name}, zóna ${z.id}`,det:cats[ci].label,qty:1,unit,total:transport});
+    if(+s.handlingFee>0&&n>0) rows.push({...it.handling,label:"Manipulace stroje",det:`${n} ${plural(n,"stroj","stroje","strojů")} × ${fmtCzk(s.handlingFee)}`,qty:n,unit:+s.handlingFee,total:n*s.handlingFee});
   } else {
     const h=d.hr||{};
     if(z&&z.id==="A"){ const unit=+(state.cont===2?h.c2:h.c1)||0; transport=unit;
@@ -901,8 +918,8 @@ function renderResult(){
       <div class="stat"><small>Depo</small><b>${esc(d.name)}</b></div>
       <div class="stat"><small>Zóna</small><b>${zb(z.id)}</b></div>
       <div class="stat"><small>PSČ</small><b>${state.dest.zip?fmtZip(state.dest.zip):"–"}</b></div></div>
-      <div class="pricebox">${cats.map((c,i)=>`<div class="pline"><span>Doprava jedním směrem – ${esc(c.label)}<span class="d">depo ${esc(d.name)}, zóna ${esc(z.id)}</span></span><b>${fmtCzk(z.prices[i]||0)}</b></div>`).join("")}</div>
-      <p class="hint" style="margin-top:10px">Ceny bez DPH za jednu cestu (závoz nebo svoz). ${+s.handlingFee>0?`K tomu manipulace ${fmtCzk(s.handlingFee)} za stroj`:""}${s.fuelOn&&+s.fuelPct>0?`${+s.handlingFee>0?" a p":"P"}alivový příplatek ${esc(s.fuelPct)} %`:""}. Vyberte stroj a spočítá se celková cena včetně manipulace.</p>${warn}`;
+      <div class="pricebox">${cats.map((c,i)=>`<div class="pline"><span>Doprava – ${esc(c.label)}<span class="d">depo ${esc(d.name)}, zóna ${esc(z.id)}</span></span><b>${fmtCzk(z.prices[i]||0)}</b></div>`).join("")}</div>
+      <p class="hint" style="margin-top:10px">Ceny bez DPH. ${+s.handlingFee>0?`K tomu manipulace ${fmtCzk(s.handlingFee)} za stroj`:""}${s.fuelOn&&+s.fuelPct>0?`${+s.handlingFee>0?" a p":"P"}alivový příplatek ${esc(s.fuelPct)} %`:""}. Vyberte stroj a spočítá se celková cena včetně manipulace.</p>${warn}`;
     return; }
   if(q.need){ box.innerHTML=`<div class="empty">${esc(q.need)}</div>${warn}`; return; }
   const noCodes=q.rows.some(r=>!r.code);
@@ -918,18 +935,31 @@ function renderResult(){
     ${noCodes?'<p class="hint">Čísla položek pro systém zatím nejsou vyplněná (Administrace → Nastavení) – řádky se zkopírují bez čísla položky.</p>':""}
     <p class="hint">Ceny bez DPH, DPH ${esc(cfg.settings.vat)} %.</p>`;
 }
+let priceDepotId=null, priceSeen=null, priceVat=false;   // ceník lze prohlížet pro libovolné depo; bez volby sleduje depo objednávky
 function renderPriceTables(){
-  const d=curDepot(), box=$("priceTables"); $("priceTitle").textContent=d?`Ceník depa ${d.name}`:"Ceník depa";
-  if(!d){ box.innerHTML='<p class="hint" style="margin:0">Vyberte depo nebo zadejte adresu.</p>'; return; }
-  const cats=cfg.settings.weightCats, z=curZone(), ci=state.mode==="zone"?curCatIdx():null, h=d.hr||{};
-  box.innerHTML=`<table class="pt"><thead><tr><th>Zóna / váha</th>${cats.map((c,i)=>`<th class="${i===ci?"cur":""}">${esc(c.label)}</th>`).join("")}</tr></thead><tbody>
-    ${(d.zones||[]).map(x=>`<tr class="${z&&x.id===z.id?"cur":""}"><td>${zb(x.id)}</td>${cats.map((c,i)=>`<td class="${z&&x.id===z.id&&i===ci?"cur":""}">${fmtCzk(x.prices[i]||0)}</td>`).join("")}</tr>`).join("")}</tbody></table>
-    <table class="pt" style="margin-top:14px"><thead><tr><th>Doprava s rukou – ${esc(d.name)}</th><th>Cena</th></tr></thead><tbody>
-    <tr><td>paušál 1× kontejner (zóna A)</td><td>${fmtCzk(h.c1||0)}</td></tr><tr><td>paušál 2× kontejner (zóna A)</td><td>${fmtCzk(h.c2||0)}</td></tr>
-    <tr><td>cena za km</td><td>${fmtCzk(h.km||0)}</td></tr><tr><td>cena za km s vlekem</td><td>${fmtCzk(h.kmTow||0)}</td></tr>
-    <tr><td>manipulace – nakládka</td><td>${fmtCzk(h.load||0)}</td></tr><tr><td>manipulace – vykládka</td><td>${fmtCzk(h.unload||0)}</td></tr></tbody></table>
-    <p class="hint">Paušální cena obsahuje nakládku i vykládku a platí pro zónu A.</p>`;
+  if(priceDepotId&&priceSeen!==state.depotId) priceDepotId=null;
+  const d=cfg.depots.find(x=>x.id===priceDepotId)||curDepot(), box=$("priceTables"), sel=$("priceDepot");
+  sel.innerHTML=(d?"":'<option value="">– vyberte depo –</option>')+cfg.depots.map(x=>`<option value="${esc(x.id)}"${d&&x.id===d.id?" selected":""}>${esc(x.name)}</option>`).join("");
+  document.querySelectorAll("#vatSeg button").forEach(b=>b.classList.toggle("on",(b.dataset.v==="1")===priceVat));
+  if(!d){ box.innerHTML='<p class="hint" style="margin:0">Vyberte depo v nabídce nahoře, nebo zadejte adresu zákazníka.</p>'; return; }
+  const cats=cfg.settings.weightCats, s=cfg.settings, vat=+s.vat||0, f=v=>fmtCzk(priceVat?Math.round(v*(1+vat/100)):v), h=d.hr||{}, zs=d.zones||[];
+  const od=curDepot(), z=od&&od.id===d.id?curZone():null, ci=z&&state.mode==="zone"?curCatIdx():null;
+  box.innerHTML=`<div class="ptw"><table class="pt2"><thead><tr><th>Váha / Zóna*</th>${zs.map(x=>`<th class="${z&&x.id===z.id?"cur":""}" style="--zc:${zoneColor(x.id)}">${esc(x.id)}${z&&x.id===z.id?"<small>vaše zóna</small>":""}</th>`).join("")}</tr></thead><tbody>
+    ${cats.map((c,i)=>`<tr class="${i===ci?"cur":""}"><th scope="row">${esc(c.label)}</th>${zs.map(x=>`<td data-ci="${i}" title="Použít kategorii ${esc(c.label)}" class="${z&&x.id===z.id?"cz":""}${z&&x.id===z.id&&i===ci?" cur":""}" style="--zc:${zoneColor(x.id)}">${f(x.prices[i]||0)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
+    <p class="hint" style="margin:8px 0 0">* Zóna se určí podle PSČ zákazníka, váhová kategorie podle součtu hmotností všech převážených strojů. Kliknutím na cenu zvolíte váhovou kategorii. Ceny ${priceVat?`s DPH ${esc(vat)} %`:"bez DPH"}.</p>
+    <div class="psub">Doprava autem s hydraulickou rukou – ${esc(d.name)}</div>
+    <table class="pt"><tbody>
+      <tr><td>paušál zóna A – 1× kontejner</td><td>${f(+h.c1||0)}</td></tr><tr><td>paušál zóna A – 2× kontejner</td><td>${f(+h.c2||0)}</td></tr>
+      <tr><td>mimo zónu A – cena za km (tam i zpět)</td><td>${f(+h.km||0)}</td></tr><tr><td>mimo zónu A – cena za km s vlekem</td><td>${f(+h.kmTow||0)}</td></tr>
+      <tr><td>manipulace – nakládka</td><td>${f(+h.load||0)}</td></tr><tr><td>manipulace – vykládka</td><td>${f(+h.unload||0)}</td></tr></tbody></table>
+    <p class="hint" style="margin:8px 0 0">Paušál v zóně A obsahuje nakládku i vykládku.</p>
+    <div class="psub">Příplatky</div>
+    <table class="pt"><tbody>${+s.handlingFee>0?`<tr><td>manipulace stroje (za každý stroj)</td><td>${f(+s.handlingFee)}</td></tr>`:""}${s.fuelOn&&+s.fuelPct>0?`<tr><td>palivový příplatek z ceny dopravy</td><td>${esc(s.fuelPct)} %</td></tr>`:""}</tbody></table>`;
 }
+$("priceCard").addEventListener("change",e=>{ if(e.target.id==="priceDepot"){ priceDepotId=e.target.value||null; priceSeen=state.depotId; renderPriceTables(); } });
+$("priceCard").addEventListener("click",e=>{
+  const v=e.target.closest("#vatSeg button"); if(v){ priceVat=v.dataset.v==="1"; renderPriceTables(); return; }
+  const td=e.target.closest("td[data-ci]"); if(td){ state.catManual=+td.dataset.ci; render(); } });
 function renderRules(){
   const s=cfg.settings, last=s.weightCats[s.weightCats.length-1];
   $("rules").innerHTML=`<ul class="rules">
@@ -937,7 +967,6 @@ function renderRules(){
     <li>PSČ se bere z registru adres RÚIAN (oficiální PSČ adresního místa). U adresy bez čísla domu se zóna určí jen tehdy, když celá ulice nebo obec leží v jedné zóně.</li>
     <li>Váhová kategorie odpovídá součtu hmotností všech přepravovaných strojů.</li>
     ${+s.handlingFee>0?`<li>K ceně se účtuje poplatek za manipulaci stroje ${fmtCzk(s.handlingFee)} / 1 stroj.</li>`:""}
-    <li>Ceny se vztahují na závoz nebo svoz stroje (jedna cesta).</li>
     ${s.fuelOn&&+s.fuelPct>0?`<li>Palivový příplatek ${esc(s.fuelPct)} % z ceníkové ceny dopravy.</li>`:""}
     <li>Doprava autem s hydraulickou rukou má samostatný ceník každého depa: v zóně A paušál, jinde km × sazba + manipulace.</li>
     </ul><p class="hint" style="margin-top:10px"><b>Individuálně se naceňuje:</b> doprava mimo území ČR, stroje nad ${esc(last?last.label.replace(/^.*–\s*/,""):"20 t")}, nadrozměrné stroje, převoz z jedné adresy zákazníka na jinou.</p>`;
@@ -947,7 +976,7 @@ function render(){
   document.querySelectorAll("#modeSeg button").forEach(b=>b.classList.toggle("on",b.dataset.m===state.mode));
   document.querySelectorAll("#contSeg button").forEach(b=>b.classList.toggle("on",+b.dataset.c===state.cont));
   $("zoneBox").style.display=state.mode==="zone"?"":"none"; $("hrBox").style.display=state.mode==="hr"?"":"none";
-  $("tripIn").checked=state.tripIn; $("tripOut").checked=state.tripOut; $("tow").checked=state.tow;
+  $("tow").checked=state.tow;
   const z=curZone(), inA=!!(z&&z.id==="A");
   $("routeBtn").style.display=inA?"none":""; $("hrLoad").disabled=$("hrUnload").disabled=inA;
   $("hrhint").textContent=inA?"Adresa je v zóně A – platí paušál podle počtu kontejnerů, nakládka i vykládka jsou v ceně.":"Mimo zónu A: km tam i zpět (trasa pro nákladní auto z depa) × sazba za km + manipulace.";
