@@ -793,12 +793,15 @@ async function calcRoute(){
 }
 
 // ----- kalkulace -----
+// adresa závozu je určena jen k obci / ulici / PSČ (ne k adresnímu bodu) → před objednávkou je nutné doplnit přesnou adresu
+const needsRefine=d=>!!d&&!d.pending&&d.prec!=="exact"&&d.prec!=="ambig"&&d.prec!=="foreign";
 function quote(){
   const s=cfg.settings, it=s.items, d=curDepot(), z=curZone(), hit=destHit(), warn=[], rows=[];
   if(!state.dest) return {need:"Zadejte adresu zákazníka nebo PSČ."};
   if(state.dest.pending) return {need:"Ověřuji adresu v registru adres…"};
   if(state.dest.prec==="ambig") return {need:"Adresa není přesná a zasahuje do více zón. Doplňte ulici a číslo domu, nebo pod adresou vyberte PSČ zákazníka – bez toho se cena neurčí."};
   if(state.dest.prec==="unverified") warn.push("PSČ adresy se nepodařilo ověřit v registru adres – zkontrolujte zónu.");
+  if(needsRefine(state.dest)) warn.push("Adresa závozu není upřesněná na ulici a číslo domu – cena zóny je správná, ale před objednávkou je potřeba doplnit přesnou adresu závozu.");
   if(state.dest.cc&&state.dest.cc!=="CZE") warn.push("Adresa je mimo území ČR – doprava podléhá individuálnímu nacenění.");
   const ms=selMachines(), ind=ms.filter(x=>x.m.mode==="ind");
   if(ind.length) warn.push(`${ind.map(x=>x.m.name).join(", ")}: doprava podléhá individuálnímu nacenění.`);
@@ -872,6 +875,7 @@ function renderVerify(){ // jak jistě je zóna určena
   else if(d.prec==="point") h=`<div class="ver">Místo bez adresního bodu${d.why?" ("+esc(d.why)+")":""}. Zóna je určena podle polohy v mapě; adresy v okolí i obrysy do 120 m leží ve stejné zóně.</div>`;
   else if(d.prec==="unverified") h=`<div class="ver warn">⚠ Registr adres RÚIAN teď není dostupný – PSČ je převzato z mapového podkladu a není ověřené. Zkontrolujte ho, nebo zadejte PSČ zákazníka ručně.</div>`;
   else if(d.prec==="zip"&&d.picked) h=`<div class="ver">PSČ ${fmtZip(d.zip)} bylo vybráno ručně z možných PSČ nepřesné adresy.</div>`;
+  if(needsRefine(d)) h+=`<div class="ver warn">📍 <b>Upřesněte adresu závozu</b> – zadáno jen ${d.prec==="zip"?"PSČ":"místo bez čísla domu"}. Cena zóny platí, ale pro objednávku doplňte ulici a číslo domu (adresu vyberte z našeptávače).</div>`;
   box.innerHTML=h;
 }
 function renderMachines(){
