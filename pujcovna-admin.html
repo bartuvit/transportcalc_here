@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Ccircle cx=%2732%27 cy=%2732%27 r=%2732%27 fill=%27%23e3000f%27/%3E%3Ctext x=%2732%27 y=%2744%27 font-family=%27Arial%27 font-weight=%27800%27 font-size=%2736%27 fill=%27white%27 text-anchor=%27middle%27%3ED%3C/text%3E%3C/svg%3E">
+<title>Půjčovna Admin – TransportCalc HERE</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#f3f4f6;--panel:#fff;--ink:#1f2328;--muted:#6b7280;--line:#e2e5ea;--line2:#eef0f3;--red:#e3000f;--red-dark:#b8000c;--blue:#1a56db;--blue-dark:#1646b3;--ok:#1f7a3a;--warn:#b4610a;--field:#f8f9fb;--side:#1c2733;--side2:#243241;--radius:8px}
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%}
+  body{font-family:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;font-size:14px;color:var(--ink);background:var(--bg);display:grid;grid-template-columns:220px 1fr;min-height:100vh}
+  aside{background:var(--side);color:#fff;display:flex;flex-direction:column;position:sticky;top:0;height:100vh}
+  aside .brand{font-size:18px;font-weight:700;padding:22px 20px;border-bottom:1px solid rgba(255,255,255,.08)}
+  aside nav{display:flex;flex-direction:column;padding:10px 0}
+  aside nav a{color:#c9d1d9;text-decoration:none;padding:11px 20px;font-weight:500;font-size:14px;border-left:3px solid transparent}
+  aside nav a:hover{background:var(--side2);color:#fff}
+  aside nav a.on{background:var(--side2);color:#fff;font-weight:600;border-left-color:#fff}
+  aside .back{margin-top:auto;padding:16px 20px;border-top:1px solid rgba(255,255,255,.08);font-size:13px;line-height:1.9}
+  aside .back a{color:#c9d1d9;text-decoration:none}
+  aside .back a:hover{color:#fff}
+  main{min-width:0}
+  .topbar{background:#fff;border-bottom:1px solid var(--line);padding:14px 28px;font-size:20px;font-weight:700;display:flex;justify-content:space-between;align-items:center;gap:16px}
+  .topbar .btn{font-weight:600}
+  .page{padding:24px 28px 60px}
+  .sec{display:none} .sec.on{display:block}
+  .desc{color:var(--muted);font-size:13px;margin:0 0 16px;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 1px 2px rgba(16,24,40,.04);padding:18px 20px;margin-bottom:20px}
+  .card h4{margin:0 0 4px;font-size:14px}
+  label{display:block;font-size:12px;font-weight:600;color:#374151;margin:10px 0 5px}
+  label .req{color:var(--red)} label .soft{color:var(--muted);font-weight:400}
+  input[type=text],input[type=number],input[type=email],select,textarea{width:100%;font:inherit;padding:9px 11px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink)}
+  textarea{resize:vertical;min-height:70px;font-size:13px;line-height:1.5}
+  input:focus,select:focus,textarea:focus{outline:2px solid rgba(26,86,219,.25);outline-offset:0;border-color:var(--blue)}
+  input:disabled{background:var(--field);color:var(--muted)}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;align-items:end}
+  .check{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:400;color:var(--ink);margin-top:10px}
+  .check input{width:auto;accent-color:var(--blue)}
+  .hint{font-size:12px;color:var(--muted);margin:6px 0 0}
+  .btn{font:inherit;font-size:13px;font-weight:500;padding:8px 14px;border:1px solid var(--line);background:#f1f3f6;color:var(--ink);border-radius:6px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+  .btn:hover{background:#e6e9ee}
+  .btn.danger{color:var(--red)} .btn.sm{padding:5px 9px;font-size:12px}
+  .primary{font:inherit;font-weight:600;font-size:13px;padding:9px 16px;border:0;border-radius:6px;background:var(--blue);color:#fff;cursor:pointer}
+  .primary:hover{background:var(--blue-dark)} .primary:disabled{opacity:.6;cursor:wait}
+  .tools{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;align-items:center}
+  .msg{font-size:12px;color:var(--ok);min-height:16px}
+  .err{font-size:12px;color:var(--red);font-weight:600;white-space:pre-wrap}
+  table{width:100%;border-collapse:collapse;font-size:13px;background:#fff}
+  thead th{text-align:left;font-weight:600;color:#4b5563;padding:10px 12px;border-bottom:1px solid var(--line);font-size:11px;letter-spacing:.06em;text-transform:uppercase;background:#f9fafb}
+  thead th small{display:block;font-weight:400;text-transform:none;letter-spacing:0;color:var(--muted)}
+  td{padding:10px 12px;border-bottom:1px solid var(--line2);vertical-align:middle}
+  tbody tr:hover td{background:#fafbfc}
+  td.n,th.n{text-align:right;white-space:nowrap}
+  td.code{font-family:ui-monospace,Consolas,monospace;font-size:12px;color:#4b5563}
+  td a.nm{color:var(--blue);font-weight:500;text-decoration:none;cursor:pointer}
+  td a.nm:hover{text-decoration:underline}
+  td.act{white-space:nowrap;text-align:right}
+  td.act button{border:1px solid var(--line);background:#fff;cursor:pointer;font-size:13px;width:30px;height:30px;border-radius:6px;margin-left:6px;color:var(--muted)}
+  td.act button.ed{color:var(--red)} td.act button:hover{background:var(--field);color:var(--ink)}
+  td input[type=number],td input[type=text]{padding:6px 8px}
+  td.n input{text-align:right;max-width:120px;margin-left:auto;display:block}
+  .zb{display:inline-block;min-width:26px;text-align:center;padding:2px 7px;border-radius:6px;color:#fff;background:var(--zc,#6b7280);font-weight:700;font-size:12px}
+  .zb.light{color:#1f2328}
+  .zp{display:inline-flex;align-items:center;gap:5px;margin:0 8px 2px 0;font-size:12px;color:var(--muted)}
+  .tag{display:inline-block;font-size:10px;font-weight:600;padding:2px 8px;border-radius:999px;background:#e8f0fe;color:var(--blue);margin-left:6px;vertical-align:middle}
+  .tag.warn{background:#fff3e0;color:var(--warn)}
+  .empty{font-size:12px;color:var(--muted);padding:12px;border:1px dashed var(--line);border-radius:8px;margin-top:8px}
+  .zonehead{display:flex;align-items:center;gap:10px;margin:14px 0 6px;font-weight:600}
+  .zonehead:first-child{margin-top:0}
+  .zonehead small{color:var(--muted);font-weight:400}
+  .modal{position:fixed;inset:0;background:rgba(17,24,39,.55);display:none;place-items:center;z-index:2000;padding:16px}
+  .modal.open{display:grid}
+  .dlg{background:#fff;width:min(640px,100%);max-height:92vh;overflow:auto;border-radius:10px;box-shadow:0 20px 50px rgba(0,0,0,.3);padding:0 24px 20px}
+  .dlg .mh{display:flex;justify-content:space-between;align-items:center;margin:0 -24px 10px;padding:16px 24px;border-bottom:1px solid var(--line);position:sticky;top:0;background:#fff;z-index:1}
+  .dlg h3{margin:0;font-size:17px;font-weight:700}
+  .dlg .x{border:0;background:none;font-size:22px;line-height:1;cursor:pointer;color:var(--muted)}
+  .dlg .actions{display:flex;justify-content:flex-end;gap:8px;margin:20px -24px 0;padding:14px 24px 0;border-top:1px solid var(--line);background:#f9fafb}
+  .geo{font-size:11px;color:var(--muted);margin-top:5px;min-height:14px}
+  .localbar{background:#fff3e0;color:var(--warn);font-weight:600;font-size:12px;padding:6px 28px;border-bottom:1px solid #f1dca0}
+  @media (max-width:760px){body{grid-template-columns:1fr}aside{position:static;height:auto}.row3{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="modal open" id="login" style="background:var(--bg)"><div class="dlg" style="width:min(420px,100%);padding:28px 28px 24px;text-align:center">
+  <div style="font-size:22px;font-weight:800;margin-bottom:6px">Půjčovna Admin</div>
+  <p class="hint" style="margin:0 0 18px;font-size:13px">Administrace mapy půjčovny je dostupná jen po přihlášení oprávněným účtem.</p>
+  <button class="primary" style="width:100%;padding:12px" onclick="doLogin()">Přihlásit se účtem Google</button>
+  <p class="hint" id="loginmsg" style="min-height:16px;color:var(--red);font-weight:600"></p>
+  <p style="margin:18px 0 0"><a class="btn" href="pujcovna.html">← Zpět na mapu půjčovny</a></p>
+</div></div>
+<aside>
+  <div class="brand">Půjčovna Admin</div>
+  <nav>
+    <a href="#/depots" data-sec="depots">Depa</a>
+    <a href="#/prices" data-sec="prices">Ceníky</a>
+    <a href="#/zones" data-sec="zones">Zóny a PSČ</a>
+    <a href="#/machines" data-sec="machines">Stroje</a>
+    <a href="#/settings" data-sec="settings">Nastavení</a>
+    <a href="#/backup" data-sec="backup">Záloha a import</a>
+  </nav>
+  <div class="back"><div id="who" style="font-size:12px;color:#9aa4b2"></div><a href="pujcovna.html">← Mapa půjčovny</a><br><a href="admin.html">Transport Admin</a> · <a href="#" onclick="doLogout();return false">Odhlásit</a></div>
+</aside>
+<main>
+  <div class="localbar" id="localbar" style="display:none">Místní náhled – změny se ukládají jen v tomto prohlížeči, ne do sdílené databáze.</div>
+  <div class="topbar"><span id="pagetitle">Depa</span><span style="display:flex;gap:12px;align-items:center"><span class="msg" id="savemsg"></span><a class="btn" href="pujcovna.html">← Mapa půjčovny</a></span></div>
+  <div class="page">
+
+  <section class="sec" id="sec-depots">
+    <div class="desc"><span>Depa půjčovny – výchozí body dopravy strojů. Poloha depa se používá pro výpočet trasy auta s hydraulickou rukou.</span><button class="primary" onclick="openDepot()">+ Přidat depo</button></div>
+    <div class="card">
+      <table><thead><tr><th>Depo</th><th>GPS<small>lat, lng</small></th><th>Zóny<small>počet PSČ</small></th><th class="n">PSČ celkem</th><th>Akce</th></tr></thead><tbody id="dtable"></tbody></table>
+      <div class="empty" id="dempty" style="display:none">Zatím žádné depo. Výchozí data nahrajte v sekci Záloha a import.</div>
+    </div>
+  </section>
+
+  <section class="sec" id="sec-prices">
+    <div class="desc"><span>Zónové ceny dopravy strojů podle váhové kategorie a ceník dopravy autem s hydraulickou rukou. Ceny bez DPH za jednu cestu (závoz nebo svoz).</span>
+      <span style="display:flex;gap:8px;align-items:center"><select id="p_depot" onchange="renderPrices()" style="min-width:220px"></select></span></div>
+    <div class="card">
+      <h4>Zónové ceny</h4>
+      <table style="margin-top:10px"><thead id="p_head"></thead><tbody id="p_body"></tbody></table>
+      <div class="tools"><button class="btn" onclick="addZone()">+ Přidat zónu</button></div>
+    </div>
+    <div class="card">
+      <h4>Doprava autem s hydraulickou rukou</h4>
+      <p class="hint" style="margin:0 0 6px">Paušál platí pro zónu A a obsahuje nakládku i vykládku. Mimo zónu A: km (tam i zpět) × sazba + manipulace.</p>
+      <div class="grid">
+        <div><label>Paušál 1× kontejner</label><input type="number" id="h_c1" step="50"></div>
+        <div><label>Paušál 2× kontejner</label><input type="number" id="h_c2" step="50"></div>
+        <div><label>Cena za km</label><input type="number" id="h_km" step="1"></div>
+        <div><label>Cena za km s vlekem</label><input type="number" id="h_kmTow" step="1"></div>
+        <div><label>Manipulace – nakládka</label><input type="number" id="h_load" step="50"></div>
+        <div><label>Manipulace – vykládka</label><input type="number" id="h_unload" step="50"></div>
+      </div>
+    </div>
+    <div class="tools" style="margin-top:0"><button class="primary" onclick="savePrices()">Uložit ceník depa</button><span class="msg" id="msgP"></span></div>
+  </section>
+
+  <section class="sec" id="sec-zones">
+    <div class="desc"><span>Která PSČ patří do které zóny depa. Každé PSČ smí být jen v jedné zóně jednoho depa – podle něj mapa určí depo i cenu.</span>
+      <span style="display:flex;gap:8px;align-items:center"><select id="z_depot" onchange="renderZones()" style="min-width:220px"></select></span></div>
+    <div class="card">
+      <div class="row" style="grid-template-columns:240px 1fr;align-items:end">
+        <div><label style="margin-top:0">Najít PSČ</label><input type="text" id="z_find" placeholder="např. 602 00" oninput="findZip()"></div>
+        <div class="hint" id="z_found" style="margin:0 0 10px"></div>
+      </div>
+    </div>
+    <div class="card">
+      <div id="z_list"></div>
+      <div class="err" id="z_err"></div>
+      <div class="tools"><button class="primary" onclick="saveZones()">Uložit zóny depa</button><span class="msg" id="msgZ"></span></div>
+      <p class="hint">PSČ oddělujte čárkou, mezerou nebo novým řádkem (602 00 i 60200). PSČ, které na mapě nemá obrys, se v kalkulaci použije normálně, jen se nevykreslí.</p>
+    </div>
+  </section>
+
+  <section class="sec" id="sec-machines">
+    <div class="desc"><span>Seznam strojů a příslušenství půjčovny (modely PP). Dispečer vybere stroje, uvidí jejich hmotnost a rozměry a ze součtu hmotností se určí váhová kategorie a cena dopravy.</span>
+      <span style="display:flex;gap:8px"><button class="btn" onclick="exportMachinesCsv()">Export do Excelu (CSV)</button><button class="btn" onclick="openImport()">Hromadný import</button><button class="primary" onclick="openMachine()">+ Přidat stroj</button></span></div>
+    <div class="card">
+      <div class="row" style="grid-template-columns:1fr 240px auto;align-items:end;margin-bottom:14px">
+        <div><label style="margin-top:0">Hledat stroj (název, model, kód PSK / PP)</label><input type="text" id="m_filter" placeholder="Hledat…" oninput="renderMachines()"></div>
+        <div><label style="margin-top:0">Zobrazit</label><select id="m_show" onchange="renderMachines()"><option value="">všechny</option><option value="now">bez hmotnosti</option><option value="est">hmotnost podle typu (ověřit)</option><option value="heavy">od 500 kg</option><option value="hnod">od 500 kg bez rozměrů</option></select></div>
+        <div><button class="btn danger" onclick="clearMachines()">Smazat všechny stroje</button></div>
+      </div>
+      <table><thead><tr><th>Kód PSK / PP</th><th>Název stroje a model</th><th class="n">Hmotnost</th><th class="n">Rozměry d × š × v</th><th>Váhová kategorie</th><th>Doprava</th><th>Akce</th></tr></thead><tbody id="mtable"></tbody></table>
+      <div class="empty" id="mempty" style="display:none">Zatím žádné stroje. Přidejte je ručně nebo vložte seznam z Excelu přes Hromadný import.</div>
+      <p class="hint" id="mcount"></p>
+    </div>
+  </section>
+
+  <section class="sec" id="sec-settings">
+    <div class="desc"><span>Společná pravidla nacenění pro všechna depa.</span></div>
+    <div class="card">
+      <h4>Příplatky a poplatky</h4>
+      <div class="grid">
+        <div><label>Palivový příplatek (% z ceny dopravy)</label><input type="number" id="s_fuelPct" step="0.5" min="0"></div>
+        <div><label class="check" style="margin:0 0 9px"><input type="checkbox" id="s_fuelOn"> palivový příplatek zapnutý</label></div>
+        <div><label>Manipulace stroje (Kč / stroj)</label><input type="number" id="s_handling" step="10" min="0"></div>
+        <div><label>DPH (%)</label><input type="number" id="s_vat" step="1" min="0"></div>
+      </div>
+    </div>
+    <div class="card">
+      <h4>Váhové kategorie</h4>
+      <p class="hint" style="margin:0 0 6px">Horní hranice kategorie v kg. Pořadí odpovídá sloupcům zónových cen v ceníku.</p>
+      <table><thead><tr><th>Kategorie</th><th>Název</th><th class="n">Do hmotnosti (kg)</th></tr></thead><tbody id="s_cats"></tbody></table>
+    </div>
+    <div class="card">
+      <h4>Vozidlo s hydraulickou rukou (parametry pro výpočet trasy v HERE)</h4>
+      <table style="margin-top:8px"><thead><tr><th>Vozidlo</th><th class="n">Hmotnost kg</th><th class="n">Výška cm</th><th class="n">Šířka cm</th><th class="n">Délka cm</th><th class="n">Nápravy</th></tr></thead><tbody id="s_veh"></tbody></table>
+    </div>
+    <div class="card">
+      <h4>Položky pro kopírování do systému</h4>
+      <p class="hint" style="margin:0 0 6px">Řádky, které tlačítko „Kopírovat kalkulaci do schránky“ vloží do firemního systému.</p>
+      <table><thead><tr><th>Řádek</th><th>Číslo položky</th><th>Popis</th><th>MJ</th><th>Skupina výr.</th></tr></thead><tbody id="s_items"></tbody></table>
+    </div>
+    <div class="tools" style="margin-top:0"><button class="primary" onclick="saveSettings()">Uložit nastavení</button><span class="msg" id="msgS"></span></div>
+  </section>
+
+  <section class="sec" id="sec-backup">
+    <div class="desc"><span>Data půjčovny jsou uložená centrálně (Firebase) a platí pro všechny uživatele mapy. Export vytvoří zálohu v JSON, import ji nahraje zpět. Stejným importem se nahrávají i výchozí data (soubor pujcovna-seed.json).</span></div>
+    <div class="card">
+      <div class="tools" style="margin:0">
+        <button class="btn" onclick="exportAll(false)">Exportovat nastavení</button>
+        <button class="btn" onclick="exportAll(true)">Exportovat včetně obrysů PSČ</button>
+        <button class="primary" onclick="document.getElementById('impfile').click()">Importovat ze souboru…</button>
+        <input type="file" id="impfile" accept=".json" style="display:none" onchange="importAll(this)">
+      </div>
+      <div class="msg" id="msgX" style="margin-top:10px"></div>
+    </div>
+    <div class="card">
+      <h4>Obrysy PSČ pro mapu</h4>
+      <p class="hint" style="margin:0 0 8px">Obrysy se ukládají zvlášť pro každé depo (dokumenty config/psc_&lt;depo&gt;) a mapa je načítá, až když se zóny depa zobrazí.</p>
+      <table><thead><tr><th>Depo</th><th class="n">Obrysů v databázi</th><th class="n">PSČ v zónách</th><th>PSČ bez obrysu</th></tr></thead><tbody id="psctable"><tr><td colspan="4" class="hint">Klikněte na „Zkontrolovat obrysy“.</td></tr></tbody></table>
+      <div class="tools"><button class="btn" onclick="checkPsc()">Zkontrolovat obrysy</button></div>
+    </div>
+  </section>
+
+  </div>
+</main>
+
+<div class="modal" id="dmodal"><div class="dlg">
+  <div class="mh"><h3 id="dtitle">Depo</h3><button type="button" class="x" onclick="closeM('dmodal')">×</button></div>
+  <input type="hidden" id="d_old">
+  <div class="row" style="grid-template-columns:1fr 200px">
+    <div><label>Název depa <span class="req">*</span></label><input type="text" id="d_name" placeholder="Brno"></div>
+    <div><label>ID <span class="soft">(bez mezer a diakritiky)</span></label><input type="text" id="d_id" placeholder="brno"></div>
+  </div>
+  <label>Adresa <span class="soft">(pro dohledání souřadnic)</span></label><input type="text" id="d_addr" placeholder="Ulice 1, 600 00 Město">
+  <div class="row3" style="grid-template-columns:1fr 1fr auto;align-items:end">
+    <div><label>GPS zeměpisná šířka (lat) <span class="req">*</span></label><input type="number" id="d_lat" step="0.000001"></div>
+    <div><label>GPS zeměpisná délka (lng) <span class="req">*</span></label><input type="number" id="d_lng" step="0.000001"></div>
+    <div><button type="button" class="btn" onclick="geoDepot()">Dohledat z adresy</button></div>
+  </div>
+  <div class="geo" id="d_geo"></div>
+  <div class="actions"><button class="btn" onclick="closeM('dmodal')">Zrušit</button><button class="primary" onclick="saveDepot()">Uložit</button></div>
+</div></div>
+
+<div class="modal" id="mmodal"><div class="dlg">
+  <div class="mh"><h3 id="mtitle">Stroj</h3><button type="button" class="x" onclick="closeM('mmodal')">×</button></div>
+  <input type="hidden" id="m_id">
+  <div class="row" style="grid-template-columns:180px 1fr">
+    <div><label>Kód typu (PSK)</label><input type="text" id="m_code" placeholder="PSK0332"></div>
+    <div><label>Název stroje <span class="req">*</span></label><input type="text" id="m_name" placeholder="Minirypadlo 3,5 t"></div>
+  </div>
+  <div class="row" style="grid-template-columns:180px 1fr">
+    <div><label>Kód modelu (PP)</label><input type="text" id="m_pp" placeholder="PP00540"></div>
+    <div><label>Výrobce a model</label><input type="text" id="m_model" placeholder="BOBCAT E35z Lehnhoff"></div>
+  </div>
+  <div class="row3">
+    <div><label>Délka (m)</label><input type="number" id="m_len" min="0" step="0.01"></div>
+    <div><label>Šířka (m)</label><input type="number" id="m_wid" min="0" step="0.01"></div>
+    <div><label>Výška (m)</label><input type="number" id="m_hei" min="0" step="0.01"></div>
+  </div>
+  <div class="row">
+    <div><label>Hmotnost (kg) <span class="req">*</span></label><input type="number" id="m_weight" min="0" step="any"></div>
+    <div><label>Doprava</label><select id="m_mode"><option value="zone">zónová cena podle hmotnosti</option><option value="hr">jen autem s hydraulickou rukou</option><option value="ind">individuální nacenění</option></select></div>
+  </div>
+  <div class="actions"><button class="btn" onclick="closeM('mmodal')">Zrušit</button><button class="primary" onclick="saveMachine()">Uložit</button></div>
+</div></div>
+
+<div class="modal" id="imodal"><div class="dlg" style="width:min(760px,100%)">
+  <div class="mh"><h3>Hromadný import strojů</h3><button type="button" class="x" onclick="closeM('imodal')">×</button></div>
+  <p class="hint" style="margin:0 0 8px">Zkopírujte řádky z Excelu a vložte je sem. Nejjednodušší je tabulka z tlačítka „Export do Excelu (CSV)“: doplňte v ní hmotnosti a rozměry a vložte ji zpět i s hlavičkou (sloupce PSK · PP · Název · Model · Hmotnost kg · Délka m · Šířka m · Výška m · Doprava). Bez hlavičky platí sloupce <b>kód · název · hmotnost · doprava</b> nebo jen <b>název · hmotnost</b>. Hmotnost v kg, nebo s jednotkou (1,8 t). Prázdná buňka stávající údaj nepřepíše.</p>
+  <textarea id="i_text" rows="10" placeholder="PSK0332&#9;Minirypadlo 1,8 t&#9;1800" oninput="previewImport()"></textarea>
+  <label class="check"><input type="radio" name="i_mode" value="merge" checked> přidat nové a aktualizovat existující (podle kódu PP, jinak podle kódu PSK)</label>
+  <label class="check" style="margin-top:4px"><input type="radio" name="i_mode" value="replace"> nahradit celý seznam strojů</label>
+  <div class="hint" id="i_prev" style="margin-top:10px"></div>
+  <div class="actions"><button class="btn" onclick="closeM('imodal')">Zrušit</button><button class="primary" id="i_go" onclick="doImport()">Importovat</button></div>
+</div></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script>
+const API_KEY="9eJEZrKaW-FEimCQPE4WcjjrWiXdFPKscPX8tFAe0HA";
+const GEOCODE="https://geocode.search.hereapi.com/v1/geocode";
+const FIREBASE_CONFIG={apiKey:"AIzaSyCCEiueEtP1T1L0JGNJBpU0pA3cWLSSGgk",authDomain:"dek-transportcalc-here.firebaseapp.com",projectId:"dek-transportcalc-here",storageBucket:"dek-transportcalc-here.firebasestorage.app",messagingSenderId:"680329565101",appId:"1:680329565101:web:d55ff07b94f663128d0724"};
+const ADMIN_EMAIL="vit.bartu.dek@gmail.com";
+const CFG_DOC="pujcovna";   // Firestore: config/pujcovna (nastavení) + config/psc_<depo> (obrysy PSČ)
+const LOCAL=["localhost","127.0.0.1"].includes(location.hostname); // místní náhled při vývoji: bez přihlášení, ukládá se do localStorage
+const LOCAL_KEY="puj_local_cfg";
+const ZONE_COLORS={A:"#12b5cb",B:"#f2b600",C:"#2d6cdf",D:"#2e9e5b",E:"#e3000f",S:"#8e44ad"};
+const DEF_SETTINGS={fuelOn:true,fuelPct:10,handlingFee:300,vat:21,
+  weightCats:[{label:"0,1 – 6 t",max:6000},{label:"6,1 – 12 t",max:12000},{label:"12,1 – 20 t",max:20000}],
+  hrVehicle:{weight:26000,height:350,width:255,length:990,axles:3},
+  hrVehicleTow:{weight:40000,height:350,width:255,length:1800,axles:5},
+  items:{transport:{code:"",desc:"Doprava PŮJČOVNA DEK – závoz / svoz stroje",mj:"x",grp:"DOPRAVA"},
+    handling:{code:"",desc:"Manipulace stroje",mj:"ks",grp:"DOPRAVA"},
+    hr:{code:"",desc:"Doprava PŮJČOVNA DEK – auto s hydraulickou rukou",mj:"x",grp:"DOPRAVA"},
+    hrHandling:{code:"",desc:"Manipulace hydraulickou rukou",mj:"x",grp:"DOPRAVA"},
+    fuel:{code:"",desc:"Doprava PŮJČOVNA DEK (palivový příplatek)",mj:"x",grp:"DOPRAVA"}}};
+const ITEM_LABELS={transport:"Doprava stroje (zónová cena)",handling:"Manipulace stroje",hr:"Auto s hydraulickou rukou",hrHandling:"Manipulace rukou (nakládka / vykládka)",fuel:"Palivový příplatek"};
+const MODE_LABELS={zone:"zónová cena",hr:"jen auto s rukou",ind:"individuálně"};
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmtZip=z=>String(z).padStart(5,"0").replace(/^(\d{3})(\d{2})$/,"$1 $2");
+const fmtNum=v=>Math.round(+v||0).toLocaleString("cs-CZ");
+const zb=id=>`<span class="zb${id==="A"||id==="B"?" light":""}" style="--zc:${ZONE_COLORS[id]||"#6b7280"}">${esc(id)}</span>`;
+const flash=(id,t,ok=true)=>{ const e=$(id); e.textContent=t; e.style.color=ok?"var(--ok)":"var(--red)"; clearTimeout(e._t); e._t=setTimeout(()=>e.textContent="",4000); };
+const closeM=id=>$(id).classList.remove("open");
+const norm=s=>String(s??"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"");
+
+// ----- data + ukládání -----
+let db=null, auth=null;
+if(!LOCAL){ firebase.initializeApp(FIREBASE_CONFIG); db=firebase.firestore(); auth=firebase.auth(); }
+let cfg={settings:structuredClone(DEF_SETTINGS),depots:[],machines:[]}, loaded=false, seedPsc=null;
+function setConfig(d){
+  const s={...structuredClone(DEF_SETTINGS),...(d.settings||{})}; s.items={...structuredClone(DEF_SETTINGS.items),...((d.settings||{}).items||{})};
+  if(!Array.isArray(s.weightCats)||!s.weightCats.length) s.weightCats=structuredClone(DEF_SETTINGS.weightCats);
+  cfg={settings:s,depots:Array.isArray(d.depots)?d.depots:[],machines:Array.isArray(d.machines)?d.machines:[]};
+  cfg.depots.forEach(x=>{ x.zones=x.zones||[]; x.hr=x.hr||{}; x.zones.forEach(z=>{ z.zips=(z.zips||[]).map(Number); z.prices=z.prices||[]; }); });
+}
+let storeTimer=null;
+function store(){ // uloží celé nastavení půjčovny (config/pujcovna)
+  if(!loaded){ alert("Nastavení se ještě nenačetlo – nic se neuložilo."); return; }
+  clearTimeout(storeTimer);
+  storeTimer=setTimeout(()=>{
+    const doc={settings:cfg.settings,depots:cfg.depots,machines:cfg.machines,updatedAt:Date.now(),updatedBy:auth&&auth.currentUser?auth.currentUser.email:"místní náhled"};
+    const size=new Blob([JSON.stringify(doc)]).size;
+    if(size>950000){ alert(`Nastavení je příliš velké pro jeden dokument databáze (${Math.round(size/1024)} kB z 1 000 kB). Zmenšete seznam strojů.`); return; }
+    if(LOCAL){ try{ localStorage.setItem(LOCAL_KEY,JSON.stringify(doc)); flash("savemsg","Uloženo (místní náhled)."); }catch(e){ alert("Uložení selhalo: "+e.message); } return; }
+    db.collection("config").doc(CFG_DOC).set(doc).then(()=>flash("savemsg","Uloženo pro všechny uživatele.")).catch(e=>{ flash("savemsg","Uložení selhalo",false); alert("Uložení do databáze selhalo: "+e.message); });
+  },150);
+}
+function renderAll(){ fillDepotSelects(); renderDepots(); renderPrices(); renderZones(); renderMachines(); renderSettings(); }
+
+// ----- přihlášení -----
+async function doLogin(){ $("loginmsg").textContent=""; try{ await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()); }catch(e){ $("loginmsg").textContent="Přihlášení se nezdařilo: "+e.message; } }
+function doLogout(){ if(auth) auth.signOut(); }
+if(LOCAL){
+  $("login").classList.remove("open"); $("localbar").style.display=""; $("who").textContent="místní náhled";
+  (async()=>{ let c=null; try{ const ls=localStorage.getItem(LOCAL_KEY); if(ls) c=JSON.parse(ls); }catch(e){}
+    try{ const seed=await (await fetch("local/pujcovna-seed.json")).json(); seedPsc=seed.psc||null; if(!c) c=seed.config; }catch(e){}
+    if(c) setConfig(c); loaded=true; renderAll(); })();
+} else auth.onAuthStateChanged(async u=>{
+  if(!u){ $("login").classList.add("open"); return; }
+  if(u.email!==ADMIN_EMAIL){ $("loginmsg").textContent=`Účet ${u.email} nemá k administraci oprávnění.`; auth.signOut(); return; }
+  $("login").classList.remove("open"); $("who").textContent=u.email;
+  if(!loaded){
+    try{ const s=await db.collection("config").doc(CFG_DOC).get();
+      if(s.exists) setConfig(s.data()); else alert("V databázi zatím nejsou data půjčovny. Nahrajte výchozí soubor v sekci Záloha a import.");
+      loaded=true;
+    }catch(e){ alert("Načtení dat půjčovny z databáze selhalo: "+e.message); }
+    renderAll();
+  }
+});
+
+// ----- depa -----
+const depotById=id=>cfg.depots.find(d=>d.id===id);
+function fillDepotSelects(){ ["p_depot","z_depot"].forEach(id=>{ const s=$(id), v=s.value; s.innerHTML=cfg.depots.map(d=>`<option value="${esc(d.id)}">${esc(d.name)}</option>`).join(""); if(depotById(v)) s.value=v; }); }
+function renderDepots(){
+  $("dtable").innerHTML=cfg.depots.map(d=>`<tr><td><a class="nm" onclick="openDepot('${esc(d.id)}')">${esc(d.name)}</a><br><span class="hint">${esc(d.id)}</span></td>
+    <td style="white-space:nowrap;font-size:11px">${d.lat?`${(+d.lat).toFixed(6)}<br>${(+d.lng).toFixed(6)}`:'<span style="color:var(--red)">bez souřadnic</span>'}</td>
+    <td>${d.zones.map(z=>`<span class="zp">${zb(z.id)} ${z.zips.length}</span>`).join("")||'<span class="hint">žádné zóny</span>'}</td>
+    <td class="n">${fmtNum(d.zones.reduce((a,z)=>a+z.zips.length,0))}</td>
+    <td class="act"><button class="ed" title="Upravit" onclick="openDepot('${esc(d.id)}')">✎</button><button title="Smazat" onclick="delDepot('${esc(d.id)}')">🗑</button></td></tr>`).join("");
+  $("dempty").style.display=cfg.depots.length?"none":"";
+}
+const slug=s=>norm(s).replace(/[^a-z0-9]+(.)?/g,(m,c)=>c?c.toUpperCase():"");
+function openDepot(id){
+  const d=id?depotById(id):null;
+  $("dtitle").textContent=d?"Upravit depo":"Nové depo"; $("d_old").value=d?d.id:""; $("d_name").value=d?d.name:""; $("d_id").value=d?d.id:""; $("d_id").disabled=!!d;
+  $("d_addr").value=d?(d.address||""):""; $("d_lat").value=d&&d.lat?d.lat:""; $("d_lng").value=d&&d.lng?d.lng:""; $("d_geo").textContent="";
+  $("d_name").oninput=()=>{ if(!$("d_old").value) $("d_id").value=slug($("d_name").value); };
+  $("dmodal").classList.add("open"); $("d_name").focus();
+}
+async function geoDepot(){
+  const q=$("d_addr").value.trim(); if(!q){ $("d_geo").textContent="Vyplňte adresu."; return; }
+  $("d_geo").textContent="Hledám souřadnice…";
+  try{ const r=await fetch(`${GEOCODE}?q=${encodeURIComponent(q)}&at=49.8,15.5&lang=cs&limit=1&apiKey=${API_KEY}`); if(!r.ok) throw new Error(`Hledání selhalo (${r.status})${LOCAL?" – v místním náhledu není HERE dostupné":""}.`);
+    const it=((await r.json()).items||[])[0]; if(!it) throw new Error("Adresa nenalezena.");
+    $("d_geo").textContent=`Nalezeno: ${it.address.label}`; $("d_lat").value=it.position.lat; $("d_lng").value=it.position.lng;
+  }catch(e){ $("d_geo").textContent=e.message; }
+}
+function saveDepot(){
+  const old=$("d_old").value, name=$("d_name").value.trim(), id=old||$("d_id").value.trim(), lat=+$("d_lat").value, lng=+$("d_lng").value;
+  if(!name||!id){ alert("Vyplňte název a ID depa."); return; }
+  if(!/^[A-Za-z0-9_-]+$/.test(id)){ alert("ID smí obsahovat jen písmena bez diakritiky, číslice, pomlčku a podtržítko."); return; }
+  if(!lat||!lng){ alert("Vyplňte souřadnice depa (nebo je dohledejte z adresy)."); return; }
+  if(!old&&depotById(id)){ alert(`ID ${id} už má jiné depo.`); return; }
+  const d=old?depotById(old):{id,zones:[{id:"A",prices:cfg.settings.weightCats.map(()=>0),zips:[]}],hr:{c1:0,c2:0,km:0,kmTow:0,load:0,unload:0}};
+  Object.assign(d,{name,address:$("d_addr").value.trim(),lat,lng}); if(!old) cfg.depots.push(d);
+  store(); renderAll(); closeM("dmodal");
+}
+function delDepot(id){ const d=depotById(id); if(!d) return; const n=d.zones.reduce((a,z)=>a+z.zips.length,0);
+  if(confirm(`Smazat depo „${d.name}“ včetně jeho zón (${n} PSČ) a ceníku?`)){ cfg.depots=cfg.depots.filter(x=>x!==d); store(); renderAll(); } }
+
+// ----- ceníky -----
+function renderPrices(){
+  const d=depotById($("p_depot").value), cats=cfg.settings.weightCats;
+  $("p_head").innerHTML=`<tr><th>Zóna</th>${cats.map(c=>`<th class="n">${esc(c.label)}</th>`).join("")}<th class="n">PSČ</th><th></th></tr>`;
+  if(!d){ $("p_body").innerHTML='<tr><td colspan="9" class="hint">Zatím žádné depo.</td></tr>'; return; }
+  $("p_body").innerHTML=d.zones.map(z=>`<tr><td>${zb(z.id)}</td>${cats.map((c,i)=>`<td class="n"><input type="number" step="50" min="0" data-z="${esc(z.id)}" data-i="${i}" value="${+z.prices[i]||0}"></td>`).join("")}
+    <td class="n">${z.zips.length}</td><td class="act"><button title="Smazat zónu" onclick="delZone('${esc(z.id)}')">🗑</button></td></tr>`).join("")||`<tr><td colspan="9" class="hint">Depo nemá žádnou zónu.</td></tr>`;
+  ["c1","c2","km","kmTow","load","unload"].forEach(k=>$("h_"+k).value=+d.hr[k]||0);
+}
+function readPrices(d){ document.querySelectorAll("#p_body input").forEach(inp=>{ const z=d.zones.find(x=>x.id===inp.dataset.z); if(z) z.prices[+inp.dataset.i]=+inp.value||0; });
+  ["c1","c2","km","kmTow","load","unload"].forEach(k=>d.hr[k]=+$("h_"+k).value||0); }
+function savePrices(){ const d=depotById($("p_depot").value); if(!d) return; readPrices(d); store(); renderPrices(); flash("msgP","Uloženo."); }
+function addZone(){
+  const d=depotById($("p_depot").value); if(!d) return;
+  const id=(prompt("Označení nové zóny (např. D, E, S):")||"").trim().toUpperCase(); if(!id) return;
+  if(!/^[A-Z0-9]{1,3}$/.test(id)){ alert("Označení zóny je 1–3 písmena nebo číslice."); return; }
+  if(d.zones.some(z=>z.id===id)){ alert(`Zóna ${id} už u depa ${d.name} existuje.`); return; }
+  readPrices(d); d.zones.push({id,prices:cfg.settings.weightCats.map(()=>0),zips:[]}); store(); renderAll();
+}
+function delZone(id){ const d=depotById($("p_depot").value), z=d&&d.zones.find(x=>x.id===id); if(!z) return;
+  if(confirm(`Smazat zónu ${id} depa ${d.name}?${z.zips.length?` Její PSČ (${z.zips.length}) zůstanou bez zóny.`:""}`)){ readPrices(d); d.zones=d.zones.filter(x=>x!==z); store(); renderAll(); } }
+
+// ----- zóny a PSČ -----
+function renderZones(){
+  const d=depotById($("z_depot").value); $("z_err").textContent="";
+  if(!d){ $("z_list").innerHTML='<p class="hint">Zatím žádné depo.</p>'; return; }
+  $("z_list").innerHTML=d.zones.map(z=>`<div class="zonehead">${zb(z.id)} Zóna ${esc(z.id)} <small id="zc_${esc(z.id)}">${z.zips.length} PSČ</small></div>
+    <textarea id="zt_${esc(z.id)}" rows="${Math.min(8,Math.max(2,Math.ceil(z.zips.length/14)))}" spellcheck="false">${z.zips.slice().sort((a,b)=>a-b).map(fmtZip).join(", ")}</textarea>`).join("")||'<p class="hint">Depo nemá žádnou zónu – přidejte ji v sekci Ceníky.</p>';
+}
+function parseZips(text){ const zips=(text.match(/\d{3}\s?\d{2}(?!\d)/g)||[]).map(s=>+s.replace(/\s/g,"")); const rest=text.replace(/\d{3}\s?\d{2}(?!\d)/g," ").replace(/[\s,;]+/g," ").trim(); return {zips:[...new Set(zips)],rest}; }
+function saveZones(){
+  const d=depotById($("z_depot").value); if(!d) return; const errs=[], next={}, seen=new Map();
+  d.zones.forEach(z=>{ const p=parseZips($("zt_"+z.id).value); if(p.rest) errs.push(`Zóna ${z.id}: nerozpoznaný text „${p.rest.slice(0,60)}“`);
+    p.zips.forEach(zip=>{ if(seen.has(zip)) errs.push(`PSČ ${fmtZip(zip)} je zároveň v zóně ${seen.get(zip)} i ${z.id}`); else seen.set(zip,z.id); }); next[z.id]=p.zips; });
+  cfg.depots.filter(x=>x!==d).forEach(o=>o.zones.forEach(z=>z.zips.forEach(zip=>{ if(seen.has(zip)) errs.push(`PSČ ${fmtZip(zip)} už patří depu ${o.name} (zóna ${z.id})`); })));
+  if(errs.length){ $("z_err").textContent=errs.slice(0,15).join("\n")+(errs.length>15?`\n… a dalších ${errs.length-15}`:""); return; }
+  d.zones.forEach(z=>z.zips=next[z.id].sort((a,b)=>a-b)); store(); renderAll(); flash("msgZ","Uloženo.");
+}
+function findZip(){
+  const digits=$("z_find").value.replace(/\D/g,""), out=$("z_found"); if(digits.length<5){ out.textContent=""; return; }
+  const zip=+digits.slice(0,5); let hit=null; cfg.depots.forEach(d=>d.zones.forEach(z=>{ if(z.zips.includes(zip)) hit={d,z}; }));
+  if(!hit){ out.innerHTML=`PSČ <b>${fmtZip(zip)}</b> není přiřazeno žádnému depu.`; return; }
+  out.innerHTML=`PSČ <b>${fmtZip(zip)}</b> → depo <b>${esc(hit.d.name)}</b>, zóna ${zb(hit.z.id)}`; if($("z_depot").value!==hit.d.id){ $("z_depot").value=hit.d.id; renderZones(); }
+}
+
+// ----- stroje -----
+const catOf=w=>{ if(!w) return '<span class="tag warn">bez hmotnosti</span>'; const c=cfg.settings.weightCats.find(c=>w<=c.max); return c?esc(c.label):'<span class="tag warn">nad nejvyšší kategorii</span>'; };
+const fmtW=v=>(+v<100?(+v).toLocaleString("cs-CZ",{maximumFractionDigits:2}):fmtNum(v));
+const fmtDim=v=>(+v).toLocaleString("cs-CZ",{maximumFractionDigits:2});
+const dimsOf=m=>m.len||m.wid||m.hei?`${m.len?fmtDim(m.len):"?"} × ${m.wid?fmtDim(m.wid):"?"} × ${m.hei?fmtDim(m.hei):"?"} m`:"–";
+const isPP=m=>/^PP\d/.test(m.id);
+const mSort=(a,b)=>a.name.localeCompare(b.name,"cs")||(a.model||"").localeCompare(b.model||"","cs");
+const M_SHOW={now:m=>!m.weight,est:m=>m.ws==="typ",heavy:m=>+m.weight>=500,hnod:m=>+m.weight>=500&&!m.len};
+function renderMachines(){
+  const q=norm($("m_filter").value).split(/\s+/).filter(Boolean), sh=M_SHOW[$("m_show").value];
+  const list=cfg.machines.filter(m=>{ if(sh&&!sh(m)) return false; const h=norm([m.name,m.model,m.code,m.id].join(" ")); return q.every(w=>h.includes(w)); });
+  $("mtable").innerHTML=list.slice(0,500).map(m=>`<tr><td class="code">${esc(m.code||"")}${isPP(m)?`<br><span style="color:var(--muted)">${esc(m.id)}</span>`:""}</td><td><a class="nm" onclick="openMachine('${esc(m.id)}')">${esc(m.name)}</a>${m.model?`<br><span style="color:var(--muted);font-size:12px">${esc(m.model)}</span>`:""}</td>
+    <td class="n">${m.weight?(m.ws==="typ"?'<span class="tag warn" title="Hmotnost není u tohoto modelu na dek.cz uvedena – převzata ze stejného typu (PSK). Ověřte ji.">podle typu</span> ':"")+fmtW(m.weight)+" kg":"–"}</td><td class="n">${m.ds&&m.len?(m.ds==="dek"?'<span class="tag" title="Rozměry z návodu k obsluze / technického listu, který je u stroje na dek.cz (standardní provedení stroje).">návod</span> ':'<span class="tag" title="Rozměry nejsou na dek.cz – převzaty z technických údajů výrobce pro standardní provedení stroje.">výrobce</span> '):""}${dimsOf(m)}</td><td>${catOf(+m.weight)}</td>
+    <td>${m.mode&&m.mode!=="zone"?`<span class="tag warn">${MODE_LABELS[m.mode]||esc(m.mode)}</span>`:MODE_LABELS.zone}</td>
+    <td class="act"><button class="ed" title="Upravit" onclick="openMachine('${esc(m.id)}')">✎</button><button title="Smazat" onclick="delMachine('${esc(m.id)}')">🗑</button></td></tr>`).join("");
+  const c=cfg.machines, nW=c.filter(m=>m.weight).length, nD=c.filter(m=>m.len).length;
+  $("mempty").style.display=c.length?"none":""; $("mcount").textContent=c.length?`Zobrazeno ${Math.min(list.length,500)} z ${list.length} vyhovujících · celkem ${c.length} položek, s hmotností ${nW}, s rozměry ${nD}.`:"";
+}
+function openMachine(id){ const m=id?cfg.machines.find(x=>x.id===id):null; $("mtitle").textContent=m?"Upravit stroj":"Nový stroj";
+  $("m_id").value=m?m.id:""; $("m_code").value=m?(m.code||""):""; $("m_name").value=m?m.name:""; $("m_weight").value=m?(m.weight||""):""; $("m_mode").value=m?(m.mode||"zone"):"zone";
+  $("m_pp").value=m&&isPP(m)?m.id:""; $("m_pp").disabled=!!m; $("m_model").value=m?(m.model||""):""; ["len","wid","hei"].forEach(k=>$("m_"+k).value=m&&m[k]?m[k]:"");
+  $("mmodal").classList.add("open"); $("m_name").focus(); }
+const newId=()=>"m"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+function saveMachine(){
+  const name=$("m_name").value.trim(), code=$("m_code").value.trim().toUpperCase(), pp=$("m_pp").value.trim().toUpperCase(), model=$("m_model").value.trim(), weight=+$("m_weight").value||0, id=$("m_id").value;
+  if(!name){ alert("Vyplňte název stroje."); return; }
+  if(!weight&&$("m_mode").value==="zone"&&!confirm("Stroj nemá hmotnost – váhová kategorie se u něj neurčí automaticky. Uložit přesto?")) return;
+  if(!id&&pp&&cfg.machines.some(x=>x.id===pp)){ alert(`Model ${pp} už v seznamu je.`); return; }
+  const m=id?cfg.machines.find(x=>x.id===id):{id:pp||newId()};
+  if(id&&(+m.weight||0)!==weight) delete m.ws;   // ručně zadaná hmotnost už není odhad podle typu
+  Object.assign(m,{code,name}); const put=(k,v)=>{ if(v) m[k]=v; else delete m[k]; };
+  put("model",model); put("weight",weight); put("mode",$("m_mode").value==="zone"?"":$("m_mode").value); if(["len","wid","hei"].some(k=>(+m[k]||0)!==(+$("m_"+k).value||0))) delete m.ds;   // ručně upravené rozměry už nejsou „dle výrobce“
+  ["len","wid","hei"].forEach(k=>put(k,+$("m_"+k).value||0));
+  if(!id) cfg.machines.push(m);
+  cfg.machines.sort(mSort); store(); renderMachines(); closeM("mmodal");
+}
+function delMachine(id){ const m=cfg.machines.find(x=>x.id===id); if(m&&confirm(`Smazat stroj „${m.name}“?`)){ cfg.machines=cfg.machines.filter(x=>x!==m); store(); renderMachines(); } }
+function exportMachinesCsv(){ // tabulka pro Excel: doplnit hmotnosti / rozměry a vrátit přes Hromadný import
+  const q=v=>{ const t=String(v??""); return /[;"\n]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t; }, dn=v=>v?String(v).replace(".",","):"";
+  const rows=[["PSK","PP","Název","Model","Hmotnost kg","Délka m","Šířka m","Výška m","Doprava","Poznámka"],
+    ...cfg.machines.map(m=>[m.code||"",isPP(m)?m.id:"",m.name,m.model||"",dn(m.weight),dn(m.len),dn(m.wid),dn(m.hei),m.mode&&m.mode!=="zone"?MODE_LABELS[m.mode]:"",[m.ws==="typ"?"hmotnost podle typu – ověřit":"",m.ds&&m.len?(m.ds==="dek"?"rozměry dle návodu na dek.cz":"rozměry dle výrobce"):""].filter(Boolean).join("; ")])];
+  const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob(["\ufeff"+rows.map(r=>r.map(q).join(";")).join("\r\n")],{type:"text/csv;charset=utf-8"})); a.download=`pujcovna-stroje-${new Date().toISOString().slice(0,10)}.csv`; a.click();
+}
+function clearMachines(){ if(cfg.machines.length&&confirm(`Opravdu smazat všech ${cfg.machines.length} strojů?`)){ cfg.machines=[]; store(); renderMachines(); } }
+function parseWeight(s){ // "1 800", "1800 kg", "1,8 t" → kg
+  const t=String(s??"").trim().toLowerCase().replace(/ /g," "); const m=t.match(/^(\d[\d ]*(?:[.,]\d+)?)\s*(kg|t|tun[ay]?)?$/); if(!m) return null;
+  const v=parseFloat(m[1].replace(/ /g,"").replace(",",".")); if(!isFinite(v)) return null; return Math.round((m[2]&&m[2]!=="kg"?v*1000:v)*100)/100;
+}
+const HDR={code:/^(psk|kod|kod psk|kod typu)$/,pp:/^(pp|kod pp|kod modelu)$/,name:/^(nazev|nazev stroje|nazev pp|nazev_pp|stroj)$/,model:/^(model|typ|vyrobce a model|vyrobce a typ)$/,weight:/^hmotnost/,len:/^delka/,wid:/^sirka/,hei:/^vyska/,mode:/^doprava/};
+function parseMachines(text){ // s hlavičkou (export) se sloupce poznají podle názvu, bez ní platí pořadí kód · název · hmotnost · doprava
+  const lines=text.split(/\r?\n/), rows=[], bad=[]; const first=lines.findIndex(l=>l.trim()); if(first<0) return {rows,bad};
+  const split=l=>l.split(l.includes("\t")?"\t":";").map(x=>x.trim().replace(/^"(.*)"$/,"$1").replace(/""/g,'"'));
+  const map={}; split(lines[first]).map(norm).forEach((c,i)=>{ for(const [k,re] of Object.entries(HDR)) if(map[k]==null&&re.test(c)){ map[k]=i; break; } });
+  const hasHdr=map.name!=null, num=v=>{ const x=parseFloat(String(v??"").replace(/\s/g,"").replace(",",".")); return x>0?x:0; };
+  const modeOf=v=>{ const md=norm(v||""); return /ruk|^hr/.test(md)?"hr":(/indiv|nadrozm/.test(md)?"ind":"zone"); }, wOf=v=>v===""?0:parseWeight(v);
+  lines.forEach((line,i)=>{ if(!line.trim()||(hasHdr&&i===first)) return; const c=split(line); let r;
+    if(hasHdr){ const g=k=>map[k]!=null?(c[map[k]]||""):""; r={code:g("code").toUpperCase(),pp:g("pp").toUpperCase(),name:g("name"),model:g("model"),weight:wOf(g("weight")),len:num(g("len")),wid:num(g("wid")),hei:num(g("hei")),mode:modeOf(g("mode"))}; }
+    else if(c.length>=3) r={code:c[0],pp:"",name:c[1],model:"",weight:wOf(c[2]),mode:modeOf(c[3])};
+    else if(c.length===2) r={code:"",pp:"",name:c[0],model:"",weight:wOf(c[1]),mode:"zone"};
+    else { bad.push(i+1); return; }
+    if(!r.name||r.weight==null){ if(i===first&&!rows.length) return; bad.push(i+1); return; }   // první řádek bez čísla = hlavička
+    rows.push(r); });
+  return {rows,bad};
+}
+function openImport(){ $("i_text").value=""; $("i_prev").textContent=""; $("imodal").classList.add("open"); $("i_text").focus(); }
+function previewImport(){ const p=parseMachines($("i_text").value), noW=p.rows.filter(r=>!r.weight).length;
+  $("i_prev").innerHTML=p.rows.length?`Rozpoznáno <b>${p.rows.length}</b> strojů${noW?`, z toho ${noW} bez hmotnosti`:""}${p.bad.length?` · <span style="color:var(--red)">nerozpoznané řádky: ${p.bad.slice(0,12).join(", ")}${p.bad.length>12?"…":""}</span>`:""}<br>Ukázka: ${p.rows.slice(0,3).map(r=>`${esc([r.code,r.pp].filter(Boolean).join(" / ")||"–")} · ${esc(r.name)}${r.model?" "+esc(r.model):""} · ${r.weight?fmtW(r.weight)+" kg":"bez hmotnosti"}${r.len?" · "+dimsOf(r):""}${r.mode!=="zone"?" · "+MODE_LABELS[r.mode]:""}`).join("<br>")}`
+    :(p.bad.length?'<span style="color:var(--red)">Žádný řádek se nepodařilo rozpoznat – zkontrolujte sloupce.</span>':""); }
+function doImport(){
+  const p=parseMachines($("i_text").value); if(!p.rows.length){ alert("Není co importovat."); return; }
+  const replace=document.querySelector('input[name=i_mode]:checked').value==="replace";
+  if(replace&&cfg.machines.length&&!confirm(`Nahradit stávající seznam (${cfg.machines.length} strojů) novým (${p.rows.length})?`)) return;
+  if(replace) cfg.machines=[]; let add=0, upd=0;
+  p.rows.forEach(r=>{ let ex=null;
+    if(r.pp) ex=cfg.machines.find(x=>x.id===r.pp);
+    else if(r.code){ const c=cfg.machines.filter(x=>x.code===r.code); ex=c.length===1?c[0]:(c.find(x=>x.name===r.name&&(x.model||"")===(r.model||""))||null); }
+    const vals={}; ["model","weight","len","wid","hei"].forEach(k=>{ if(r[k]) vals[k]=r[k]; }); if(r.mode!=="zone") vals.mode=r.mode;
+    if(ex){ if(vals.weight&&(+ex.weight||0)!==vals.weight) delete ex.ws; if(["len","wid","hei"].some(k=>vals[k]&&vals[k]!==(+ex[k]||0))) delete ex.ds; Object.assign(ex,vals,{name:r.name,code:r.code||ex.code||""}); upd++; }
+    else { cfg.machines.push({id:r.pp||newId(),code:r.code,name:r.name,...vals}); add++; } });
+  cfg.machines.sort(mSort); store(); renderMachines(); closeM("imodal"); flash("savemsg",`Import: ${add} nových, ${upd} aktualizovaných.`);
+}
+
+// ----- nastavení -----
+const VEH=[["hrVehicle","Sólo auto s rukou"],["hrVehicleTow","Auto s rukou + vlek"]], VF=["weight","height","width","length","axles"];
+function renderSettings(){
+  const s=cfg.settings; $("s_fuelPct").value=s.fuelPct; $("s_fuelOn").checked=!!s.fuelOn; $("s_handling").value=s.handlingFee; $("s_vat").value=s.vat;
+  $("s_cats").innerHTML=s.weightCats.map((c,i)=>`<tr><td>${i+1}.</td><td><input type="text" id="sc_l${i}" value="${esc(c.label)}"></td><td class="n"><input type="number" id="sc_m${i}" step="100" min="0" value="${+c.max||0}"></td></tr>`).join("");
+  $("s_veh").innerHTML=VEH.map(([k,n])=>`<tr><td>${n}</td>${VF.map(f=>`<td class="n"><input type="number" id="sv_${k}_${f}" value="${+(s[k]||{})[f]||0}"></td>`).join("")}</tr>`).join("");
+  $("s_items").innerHTML=Object.keys(ITEM_LABELS).map(k=>{ const it=s.items[k]||{}; return `<tr><td>${ITEM_LABELS[k]}</td><td style="width:140px"><input type="text" id="si_${k}_code" value="${esc(it.code||"")}" placeholder="např. S10101"></td><td><input type="text" id="si_${k}_desc" value="${esc(it.desc||"")}"></td><td style="width:80px"><input type="text" id="si_${k}_mj" value="${esc(it.mj||"")}"></td><td style="width:170px"><input type="text" id="si_${k}_grp" value="${esc(it.grp||"")}"></td></tr>`; }).join("");
+}
+function saveSettings(){
+  const s=cfg.settings; const cats=s.weightCats.map((c,i)=>({label:$("sc_l"+i).value.trim()||c.label,max:+$("sc_m"+i).value||0}));
+  if(cats.some((c,i)=>i&&c.max<=cats[i-1].max)){ alert("Horní hranice váhových kategorií musí růst."); return; }
+  Object.assign(s,{fuelPct:+$("s_fuelPct").value||0,fuelOn:$("s_fuelOn").checked,handlingFee:+$("s_handling").value||0,vat:+$("s_vat").value||0,weightCats:cats});
+  VEH.forEach(([k])=>{ s[k]={}; VF.forEach(f=>s[k][f]=+$(`sv_${k}_${f}`).value||0); });
+  Object.keys(ITEM_LABELS).forEach(k=>{ s.items[k]={code:$(`si_${k}_code`).value.trim(),desc:$(`si_${k}_desc`).value.trim(),mj:$(`si_${k}_mj`).value.trim(),grp:$(`si_${k}_grp`).value.trim()}; });
+  store(); renderAll(); flash("msgS","Uloženo.");
+}
+
+// ----- záloha, import, obrysy PSČ -----
+const setX=(t,ok=true)=>{ const e=$("msgX"); e.textContent=t; e.style.color=ok?"var(--ok)":"var(--red)"; };
+async function readPsc(id){ if(LOCAL) return (seedPsc||{})[id]||null; const s=await db.collection("config").doc("psc_"+id).get(); return s.exists?JSON.parse(s.data().d||"{}"):null; }
+async function exportAll(withPsc){
+  const out={version:1,config:{settings:cfg.settings,depots:cfg.depots,machines:cfg.machines}};
+  if(withPsc){ out.psc={}; for(const d of cfg.depots){ setX(`Načítám obrysy: ${d.name}…`); try{ const p=await readPsc(d.id); if(p) out.psc[d.id]=p; }catch(e){ setX(`Obrysy depa ${d.name} se nepodařilo načíst: ${e.message}`,false); return; } } }
+  const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([JSON.stringify(out)],{type:"application/json"})); a.download=`pujcovna-zaloha-${new Date().toISOString().slice(0,10)}.json`; a.click(); setX("Soubor stažen.");
+}
+async function importAll(inp){
+  const f=inp.files[0]; inp.value=""; if(!f) return;
+  let d; try{ d=JSON.parse(await f.text()); }catch(e){ setX("Soubor se nepodařilo načíst – není to platný JSON.",false); return; }
+  const c=d.config||(d.depots?d:null), psc=d.psc||null;
+  if(!c&&!psc){ setX("Soubor neobsahuje data půjčovny.",false); return; }
+  const info=[c?`${(c.depots||[]).length} dep, ${(c.depots||[]).reduce((a,x)=>a+(x.zones||[]).reduce((b,z)=>b+(z.zips||z.zipCodes||[]).length,0),0)} PSČ, ${(c.machines||[]).length} strojů`:null,psc?`obrysy PSČ pro ${Object.keys(psc).length} dep`:null].filter(Boolean).join(" + ");
+  if(!confirm(`Importovat ${info}?${c?"\n\nStávající depa, ceníky, zóny, stroje a nastavení půjčovny budou nahrazeny.":""}`)) return;
+  try{
+    if(c){ setConfig(c); loaded=true; store(); renderAll(); }
+    if(psc){ if(LOCAL){ seedPsc=psc; } else { for(const [id,p] of Object.entries(psc)){ setX(`Ukládám obrysy: ${id}…`); await db.collection("config").doc("psc_"+id).set({d:JSON.stringify(p),n:Object.keys(p).length,updatedAt:Date.now()}); } } }
+    setX(`Importováno: ${info}.${LOCAL?" (místní náhled – obrysy se neukládají)":""}`);
+  }catch(e){ setX("Import selhal: "+e.message,false); }
+}
+async function checkPsc(){
+  const tb=$("psctable"); tb.innerHTML='<tr><td colspan="4" class="hint">Načítám…</td></tr>'; const rows=[];
+  for(const d of cfg.depots){ let p=null, err=""; try{ p=await readPsc(d.id); }catch(e){ err=e.message; }
+    const zips=d.zones.flatMap(z=>z.zips), miss=p?zips.filter(z=>!p[z]):zips;
+    rows.push(`<tr><td>${esc(d.name)}</td><td class="n">${err?`<span style="color:var(--red)">${esc(err)}</span>`:(p?Object.keys(p).length:'<span style="color:var(--red)">nenahráno</span>')}</td><td class="n">${zips.length}</td><td style="font-size:12px">${miss.length?(miss.length>12?`${miss.length} PSČ`:miss.map(fmtZip).join(", ")):'<span style="color:var(--ok)">vše v pořádku</span>'}</td></tr>`); }
+  tb.innerHTML=rows.join("")||'<tr><td colspan="4" class="hint">Zatím žádné depo.</td></tr>';
+}
+
+// ----- navigace sekcí -----
+const TITLES={depots:"Depa",prices:"Ceníky",zones:"Zóny a PSČ",machines:"Stroje",settings:"Nastavení",backup:"Záloha a import"};
+function showSec(){ const s=location.hash.replace("#/","")||"depots", k=TITLES[s]?s:"depots";
+  document.querySelectorAll(".sec").forEach(e=>e.classList.toggle("on",e.id==="sec-"+k));
+  document.querySelectorAll("aside nav a").forEach(a=>a.classList.toggle("on",a.dataset.sec===k));
+  $("pagetitle").textContent=TITLES[k]; }
+window.addEventListener("hashchange",showSec); showSec(); renderAll();
+</script>
+</body>
+</html>

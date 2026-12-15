@@ -1,0 +1,968 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Ccircle cx=%2732%27 cy=%2732%27 r=%2732%27 fill=%27%23e3000f%27/%3E%3Ctext x=%2732%27 y=%2744%27 font-family=%27Arial%27 font-weight=%27800%27 font-size=%2736%27 fill=%27white%27 text-anchor=%27middle%27%3ED%3C/text%3E%3C/svg%3E">
+<title>Půjčovna DEK – mapa dep a doprava strojů</title>
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#f5f6f8;--panel:#fff;--ink:#1f2328;--muted:#6b7280;--line:#e2e5ea;--line2:#eef0f3;--red:#e3000f;--red-dark:#b8000c;--ok:#1f7a3a;--warn:#b4610a;--field:#f8f9fb;--radius:8px}
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%}
+  body{font-family:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;font-size:14px;color:var(--ink);background:var(--bg)}
+  body.locked header.top,body.locked main{display:none}
+  .lock{display:none;position:fixed;inset:0;background:var(--bg);z-index:3000;place-items:center;padding:16px}
+  body.locked .lock{display:grid}
+  .lockbox{background:#fff;border:1px solid var(--line);border-radius:12px;padding:28px 28px 22px;width:min(400px,100%);text-align:center;box-shadow:0 10px 30px rgba(16,24,40,.08)}
+  .lockbox label{text-align:left}
+  header.top{background:#fff;border-bottom:1px solid var(--line);padding:10px 20px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:1500;flex-wrap:wrap}
+  .logo{width:40px;height:40px;border-radius:50%;background:var(--red);color:#fff;font-weight:800;font-size:18px;display:grid;place-items:center;flex:none}
+  .brand{line-height:1.15}
+  .brand b{font-size:17px;font-weight:700;display:block}
+  .brand small{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
+  .ver{display:inline-block;margin-left:6px;font-size:10px;letter-spacing:0;text-transform:none;background:var(--line2);color:var(--muted);padding:1px 7px;border-radius:999px;vertical-align:middle;font-weight:500}
+  .ver.local{background:#fff3e0;color:var(--warn);font-weight:700}
+  header.top .spacer{flex:1}
+  .btn{font:inherit;font-size:13px;font-weight:500;padding:7px 12px;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:6px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+  .btn:hover{background:var(--field)}
+  .btn.danger{color:var(--red);border-color:#f3c3c6}
+  .btn.danger:hover{background:#fff4f4}
+  .btn.sm{padding:5px 9px;font-size:12px}
+  main{padding:16px 18px 40px;display:grid;grid-template-columns:minmax(380px,500px) minmax(0,1fr);gap:16px;align-items:start}
+  .col{display:grid;gap:16px;min-width:0}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 1px 2px rgba(16,24,40,.04);min-width:0}
+  .card-h{display:flex;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid var(--line)}
+  .card-h .ic{width:30px;height:30px;border-radius:8px;background:var(--line2);display:grid;place-items:center;font-size:15px;flex:none}
+  .card-h h2{margin:0;font-size:15px;font-weight:700;flex:1}
+  .card-b{padding:16px 18px 18px}
+  h3.sec{font-size:14px;font-weight:700;margin:20px 0 10px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+  label{display:block;font-size:12px;font-weight:500;color:#374151;margin:10px 0 5px}
+  label .req{color:var(--red)}
+  label .soft{color:var(--muted);font-weight:400}
+  input[type=text],input[type=number],input[type=password],select{width:100%;font:inherit;padding:9px 11px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink)}
+  input:disabled,select:disabled{background:var(--field);color:var(--muted)}
+  input:focus,select:focus{outline:2px solid rgba(227,0,15,.25);outline-offset:0;border-color:var(--red)}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .check{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:400;color:var(--ink);margin:0}
+  .check input{width:auto;accent-color:var(--red)}
+  .checks{display:flex;gap:16px;align-items:center;min-height:38px}
+  .hint{font-size:12px;color:var(--muted);margin:6px 0 0}
+  .primary{width:100%;font:inherit;font-weight:600;font-size:15px;padding:12px;border:0;border-radius:8px;background:var(--red);color:#fff;cursor:pointer;margin-top:14px}
+  .primary:hover{background:var(--red-dark)} .primary:disabled{opacity:.6;cursor:wait}
+  .seg{display:flex;background:var(--line2);padding:3px;border-radius:8px;gap:3px;flex-wrap:wrap}
+  .seg button{flex:1;font:inherit;font-size:13px;font-weight:500;padding:9px 10px;border:0;background:transparent;color:var(--muted);border-radius:6px;cursor:pointer;white-space:nowrap}
+  .seg button.on{background:#fff;color:var(--red);box-shadow:0 1px 2px rgba(16,24,40,.12);font-weight:600}
+  .seg button.auto{outline:1px dashed #c9ccd1;outline-offset:-3px}
+  .linkbtn{background:none;border:0;color:var(--red);font:inherit;font-size:12px;font-weight:500;cursor:pointer;padding:0}
+  .linkbtn:hover{text-decoration:underline}
+  @media (max-width:600px){.row{grid-template-columns:1fr}}
+
+  /* našeptávač */
+  .inwrap{position:relative}
+  .inwrap input{padding-left:34px}
+  .inwrap::before{content:"🔍";position:absolute;left:10px;top:19px;transform:translateY(-50%);font-size:13px;opacity:.7;pointer-events:none}
+  .sugg{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:1200;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px rgba(16,24,40,.14);max-height:300px;overflow:auto;display:none}
+  .sugg div{padding:8px 12px;cursor:pointer;font-size:13px;border-top:1px solid var(--line2)}
+  .sugg div:first-child{border-top:0}
+  .sugg div:hover,.sugg div.sel{background:var(--field)}
+  .sugg div small{display:block;color:var(--muted);font-size:11px}
+  .sugg div.zip{border-left:3px solid var(--red)}
+  .sugg div.none{color:var(--muted);cursor:default}
+  .tbadge{display:inline-block;font-size:10px;font-weight:600;padding:1px 6px;border-radius:999px;margin-left:8px;vertical-align:middle}
+  .tbadge.ok{background:#e3f3e8;color:var(--ok)} .tbadge.warn{background:#fff3e0;color:var(--warn)}
+
+  /* stav adresy */
+  .destinfo{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px;min-height:24px}
+  .pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px;background:var(--line2);color:var(--ink)}
+  .pill.zone{color:#fff;background:var(--zc,#6b7280)}
+  .pill.zone.light{color:#1f2328}
+  .note{font-size:12px;border-radius:6px;padding:8px 10px;margin-top:8px;background:#fff8e6;border:1px solid #f1dca0;color:#7a4b00}
+  .note.bad{background:#fde8e9;border-color:#f3b3b7;color:#9b0f1a}
+  .note.info{background:var(--field);border-color:var(--line);color:var(--ink)}
+
+  /* stroje */
+  .mrow{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line2)}
+  .mrow .nm{flex:1;min-width:0;font-weight:500}
+  .mrow .nm small{display:block;color:var(--muted);font-weight:400;font-size:11px}
+  .qty{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:6px;overflow:hidden;flex:none}
+  .qty button{border:0;background:#fff;width:28px;height:30px;cursor:pointer;font-size:15px;color:var(--muted)}
+  .qty button:hover{background:var(--field);color:var(--ink)}
+  .qty span{min-width:26px;text-align:center;font-weight:600;font-size:13px}
+  .mrow .rm{border:0;background:none;color:var(--muted);cursor:pointer;font-size:16px;padding:2px 4px}
+  .mrow .rm:hover{color:var(--red)}
+  .ver{font-size:12px;border-radius:6px;padding:8px 10px;margin-top:8px;background:var(--field);border:1px solid var(--line);color:var(--ink);line-height:1.45}
+  .ver.ok{background:#e9f6ee;border-color:#b9dfc6;color:#14532d}
+  .ver.warn{background:#fff8e6;border-color:#f1dca0;color:#7a4b00}
+  .ver.bad{background:#fde8e9;border-color:#f3b3b7;color:#9b0f1a}
+  .ver.wait{color:var(--muted)}
+  .ver .zb{display:inline-block;min-width:20px;text-align:center;padding:0 6px;border-radius:5px;color:#fff;background:var(--zc,#6b7280);font-weight:700}
+  .ver .zb.light{color:#1f2328}
+  .cands{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .cands button{font:inherit;font-size:12px;font-weight:600;padding:5px 10px;border-radius:8px;border:1px solid #e2a3a8;background:#fff;color:var(--ink);cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+  .cands button:hover{border-color:var(--red);box-shadow:0 1px 4px rgba(16,24,40,.12)}
+  .cands button small{font-weight:400;color:var(--muted)}
+  .mmodel{color:var(--muted);font-weight:400}
+  .msum{font-size:12px;color:var(--muted);margin-top:8px}
+  .msum b{color:var(--ink)}
+
+  /* výsledek */
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:12px;margin-bottom:12px}
+  .stat small{display:block;font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
+  .stat b{font-size:19px;font-weight:700;letter-spacing:-.01em}
+  .stat b .zb{display:inline-block;min-width:30px;text-align:center;padding:1px 8px;border-radius:6px;color:#fff;background:var(--zc,#6b7280)}
+  .stat b .zb.light{color:#1f2328}
+  .pricebox{border:1px solid var(--line);border-radius:10px;padding:4px 16px;background:#fff}
+  .pline{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:10px 0;border-bottom:1px solid var(--line2);font-size:14px}
+  .pline .d{display:block;color:var(--muted);font-size:12px}
+  .pline b{white-space:nowrap}
+  .pline.final{border-bottom:0;border-top:1px solid var(--line);padding-top:14px;font-size:16px;font-weight:700;align-items:center}
+  .pline.final .fin{text-align:right}
+  .pline.final .fin small{display:block;font-size:13px;color:var(--muted);font-weight:600}
+  .pline.final .fin b{display:block;font-size:26px;color:var(--red);font-weight:800;letter-spacing:-.01em}
+  .qtools{display:flex;gap:12px;align-items:center;margin-top:14px;flex-wrap:wrap}
+  .copybtn{font:inherit;font-weight:700;font-size:15px;padding:13px 22px;border:0;border-radius:8px;background:var(--red);color:#fff;cursor:pointer;display:inline-flex;align-items:center;gap:8px;box-shadow:0 2px 6px rgba(227,0,15,.3)}
+  .copybtn:hover{background:var(--red-dark)}
+  .copybtn.done{background:var(--ok);box-shadow:none}
+  .copied{color:var(--ok);font-size:13px;font-weight:500}
+  .empty{font-size:13px;color:var(--muted);text-align:center;padding:20px 10px}
+  #status{min-height:18px;font-size:12px;color:var(--muted);margin:8px 0 0}
+  #status.err{color:var(--red)}
+
+  /* ceník */
+  details.fold{border-top:1px solid var(--line)}
+  details.fold:first-child{border-top:0}
+  details.fold summary{cursor:pointer;padding:13px 18px;font-weight:700;font-size:14px;list-style:none;display:flex;justify-content:space-between;align-items:center}
+  details.fold summary::-webkit-details-marker{display:none}
+  details.fold summary::after{content:"▾";color:var(--muted)}
+  details.fold[open] summary::after{content:"▴"}
+  details.fold .in{padding:0 18px 16px}
+  table.pt{width:100%;border-collapse:collapse;font-size:13px}
+  table.pt th,table.pt td{padding:7px 8px;border-bottom:1px solid var(--line2);text-align:right;white-space:nowrap}
+  table.pt th:first-child,table.pt td:first-child{text-align:left}
+  table.pt thead th{font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);font-weight:600;border-bottom:1px solid var(--line)}
+  table.pt .zb{display:inline-block;min-width:24px;text-align:center;padding:1px 6px;border-radius:5px;color:#fff;background:var(--zc);font-size:12px;letter-spacing:0}
+  table.pt .zb.light{color:#1f2328}
+  table.pt tr.cur td{background:#fafbfc}
+  table.pt td.cur{background:#fff1f1;font-weight:700;color:var(--red)}
+  table.pt thead th.cur{color:var(--red)}
+  ul.rules{margin:0;padding-left:18px;font-size:13px;line-height:1.55}
+  ul.rules li{margin:2px 0}
+
+  /* mapa */
+  .mapcard{position:sticky;top:77px;height:calc(100vh - 93px);min-height:520px;display:flex;flex-direction:column}
+  .mapcard .card-b{flex:1;display:flex;flex-direction:column;min-height:0;padding:12px 14px 14px}
+  .dchips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px}
+  .dchips .lbl{font-size:12px;color:var(--muted);margin-right:2px}
+  .dchip{font:inherit;font-size:12px;font-weight:500;padding:5px 11px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--ink);cursor:pointer}
+  .dchip:hover{background:var(--field)}
+  .dchip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .dchip.cur{box-shadow:0 0 0 2px rgba(227,0,15,.55)}
+  .dchip.loading{opacity:.6;cursor:wait}
+  #map{flex:1;min-height:320px;border-radius:8px;border:1px solid var(--line);background:var(--line2)}
+  .dpin{transform:translate(-50%,calc(-100% - 7px));white-space:nowrap;display:inline-block;background:var(--red);color:#fff;font:700 11px "Inter",sans-serif;padding:3px 8px;border-radius:6px;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4);cursor:pointer;position:relative}
+  .dpin::after{content:"";position:absolute;left:50%;bottom:-7px;margin-left:-5px;border:5px solid transparent;border-top-color:#fff;border-bottom:0}
+  .marker-pin{width:28px;height:28px;border-radius:50%;color:#fff;font-weight:700;font-size:12px;display:grid;place-items:center;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4);background:#1c1f23}
+  .legend{background:#fff;border-radius:8px;box-shadow:0 1px 4px rgba(0,0,0,.25);font:12px "Inter",sans-serif;color:var(--ink);padding:8px 10px;min-width:120px}
+  .legend b{display:block;margin-bottom:4px}
+  .legend small{color:var(--muted);display:block;margin:-2px 0 4px}
+  .legend .lr{display:flex;align-items:center;gap:8px;padding:2px 0}
+  .legend .lr i{width:14px;height:14px;border-radius:3px;background:var(--zc);opacity:.75;border:1px solid var(--zc);flex:none}
+  .legend .lr span{flex:1;font-weight:600}
+  .leaflet-control-layers{font:12px "Inter",sans-serif;border-radius:8px!important;box-shadow:0 1px 4px rgba(0,0,0,.2)!important}
+  .leaflet-control-layers label{margin:2px 0}
+  .leaflet-tooltip{font:12px "Inter",sans-serif}
+  @media (max-width:1050px){main{grid-template-columns:1fr}.mapcard{position:static;height:auto}#map{height:62vh;flex:none}}
+</style>
+</head>
+<body class="locked">
+<div class="lock" id="lock"><div class="lockbox">
+  <div class="logo" style="margin:0 auto 10px">D</div>
+  <div style="font-size:20px;font-weight:800">Půjčovna DEK – doprava strojů</div>
+  <p class="hint" style="margin:4px 0 18px;font-size:13px">Mapa dep a kalkulace dopravy je dostupná jen přihlášeným uživatelům.</p>
+  <button type="button" class="primary" style="margin-top:0" onclick="doLoginGoogle()">Přihlásit se účtem Google</button>
+  <p class="hint" id="l_msg" style="min-height:16px;color:var(--red);font-weight:600;margin-top:8px"></p>
+  <details style="margin-top:6px"><summary class="hint" style="cursor:pointer">Přihlášení e-mailem a heslem</summary>
+  <label>E-mail</label><input type="text" id="l_email" autocomplete="username" placeholder="jmeno@dek.cz">
+  <label>Heslo</label><input type="password" id="l_pass" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()">
+  <button type="button" class="btn" style="width:100%;justify-content:center;margin-top:10px" onclick="doLogin()">Přihlásit se</button></details>
+</div></div>
+<header class="top">
+  <div class="logo">D</div>
+  <div class="brand"><b>Půjčovna DEK – doprava strojů</b><small>Mapa dep a kalkulace <span class="ver">test</span> <span class="ver" id="cfgsrc">nastavení: načítám…</span></small></div>
+  <div class="spacer"></div>
+  <span class="hint" id="who" style="margin:0 10px 0 0"></span>
+  <a class="btn" href="index.html">🚚 TransportCalc</a>
+  <a class="btn" href="pujcovna-admin.html">⚙ Administrace</a>
+  <button type="button" class="btn" id="logoutBtn" onclick="doLogout()">Odhlásit</button>
+</header>
+<main>
+<div class="col">
+
+  <div class="card">
+    <div class="card-h"><div class="ic">📍</div><h2>Zadání dopravy</h2><button type="button" class="btn sm danger" onclick="clearForm()">🗑 Vymazat</button></div>
+    <div class="card-b">
+      <label style="margin-top:0">Adresa zákazníka nebo PSČ <span class="req">*</span></label>
+      <div class="inwrap"><input type="text" id="addr" placeholder="Ulice a číslo domu, obec – nebo PSČ (např. 602 00)" autocomplete="off"><div class="sugg"></div></div>
+      <div class="destinfo" id="destinfo"></div>
+      <div id="destver"></div>
+      <div id="destnote"></div>
+
+      <label>Depo <span class="soft">(určí se podle PSČ, lze změnit ručně)</span></label>
+      <select id="depot" onchange="onDepotChange()"></select>
+
+      <label>Typ dopravy</label>
+      <div class="seg" id="modeSeg"><button type="button" data-m="zone" class="on">Závoz / svoz stroje</button><button type="button" data-m="hr">Auto s hydraulickou rukou</button></div>
+
+      <div id="zoneBox">
+        <h3 class="sec">Stroje</h3>
+        <div class="inwrap"><input type="text" id="mq" placeholder="Hledat stroj nebo příslušenství – název, model, kód PSK / PP…" autocomplete="off"><div class="sugg"></div></div>
+        <div id="mlist"></div>
+        <div class="msum" id="msum"></div>
+        <label>Váhová kategorie <span class="soft" id="catsrc"></span></label>
+        <div class="seg" id="catSeg"></div>
+        <div class="row">
+          <div><label>Počet strojů <span class="soft">(manipulace – lze přepsat)</span></label><input type="number" id="cnt" min="0" step="1" value="1"></div>
+          <div><label>Cesty</label><div class="checks"><label class="check"><input type="checkbox" id="tripIn" checked> závoz</label><label class="check"><input type="checkbox" id="tripOut"> svoz</label></div></div>
+        </div>
+      </div>
+
+      <div id="hrBox" style="display:none">
+        <h3 class="sec">Auto s hydraulickou rukou</h3>
+        <div class="row">
+          <div><label style="margin-top:0">Počet kontejnerů <span class="soft">(paušál v zóně A)</span></label><div class="seg" id="contSeg"><button type="button" data-c="1" class="on">1×</button><button type="button" data-c="2">2×</button></div></div>
+          <div><label style="margin-top:0">Souprava <span class="soft">(sazba za km)</span></label><div class="checks"><label class="check"><input type="checkbox" id="tow"> s vlekem</label></div></div>
+        </div>
+        <div class="row">
+          <div><label>Manipulace – nakládka <span class="soft">(počet)</span></label><input type="number" id="hrLoad" min="0" step="1" value="1"></div>
+          <div><label>Manipulace – vykládka <span class="soft">(počet)</span></label><input type="number" id="hrUnload" min="0" step="1" value="1"></div>
+        </div>
+        <p class="hint" id="hrhint"></p>
+        <button type="button" class="primary" id="routeBtn" onclick="calcRoute()">▶ Spočítat trasu z depa</button>
+        <div id="status"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-h"><div class="ic">💰</div><h2>Cena dopravy</h2></div>
+    <div class="card-b" id="result"><div class="empty">Zadejte adresu zákazníka nebo PSČ.</div></div>
+  </div>
+
+  <div class="card">
+    <details class="fold" id="priceFold"><summary><span id="priceTitle">Ceník depa</span></summary><div class="in" id="priceTables"></div></details>
+    <details class="fold"><summary>Pravidla nacenění</summary><div class="in" id="rules"></div></details>
+  </div>
+
+</div>
+
+<div class="card mapcard">
+  <div class="card-h"><div class="ic">🗺️</div><h2>Mapa dep a zón</h2><span class="hint" style="margin:0">kliknutím do zóny vyberete PSČ</span></div>
+  <div class="card-b">
+    <div class="dchips" id="dchips"></div>
+    <div id="map"></div>
+  </div>
+</div>
+</main>
+
+<script src="vendor/leaflet/leaflet.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script>
+// ----- konfigurace (sdílená s kalkulátorem TransportCalc HERE) -----
+const API_KEY = "9eJEZrKaW-FEimCQPE4WcjjrWiXdFPKscPX8tFAe0HA";
+const ROUTER  = "https://router.hereapi.com/v8/routes";
+const GEOCODE = "https://geocode.search.hereapi.com/v1/geocode";
+const AUTOSUG = "https://autosuggest.search.hereapi.com/v1/autosuggest";
+const REVGEO  = "https://revgeocode.search.hereapi.com/v1/revgeocode";
+const BIAS    = {lat:49.8,lng:15.5};
+const FIREBASE_CONFIG={apiKey:"AIzaSyCCEiueEtP1T1L0JGNJBpU0pA3cWLSSGgk",authDomain:"dek-transportcalc-here.firebaseapp.com",projectId:"dek-transportcalc-here",storageBucket:"dek-transportcalc-here.firebasestorage.app",messagingSenderId:"680329565101",appId:"1:680329565101:web:d55ff07b94f663128d0724"};
+const ADMIN_EMAIL="vit.bartu.dek@gmail.com";
+const CFG_DOC="pujcovna";                 // Firestore: config/pujcovna (nastavení) + config/psc_<depo> (obrysy PSČ)
+// Místní náhled při vývoji (http://localhost): bez přihlášení, data ze souboru local/pujcovna-seed.json, bez HERE (klíč je vázaný na doménu).
+const LOCAL=["localhost","127.0.0.1"].includes(location.hostname);
+const ZONE_COLORS={A:"#12b5cb",B:"#f2b600",C:"#2d6cdf",D:"#2e9e5b",E:"#e3000f",S:"#8e44ad"};
+const zoneColor=id=>ZONE_COLORS[id]||"#6b7280";
+const zoneLight=id=>id==="A"||id==="B";   // světlá barva → tmavý text
+
+const $ = id => document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmtCzk = v => Math.round(v).toLocaleString("cs-CZ")+" Kč";
+const fmtKg  = v => (+v<100?(+v).toLocaleString("cs-CZ",{maximumFractionDigits:1}):Math.round(v).toLocaleString("cs-CZ"))+" kg";
+const fmtM   = v => (+v).toLocaleString("cs-CZ",{maximumFractionDigits:2});
+const fmtZip = z => String(z).padStart(5,"0").replace(/^(\d{3})(\d{2})$/,"$1 $2");
+const fmtKm  = m => (m/1000).toLocaleString("cs-CZ",{maximumFractionDigits:1})+" km";
+const fmtTime= s => { const h=Math.floor(s/3600), m=Math.round((s%3600)/60); return h?`${h} h ${m} min`:`${m} min`; };
+const zipNum = s => { const d=String(s??"").replace(/\D/g,""); return d.length===5?+d:null; };
+const plural = (n,a,b,c)=>n===1?a:(n>=2&&n<=4?b:c);
+const zb = id => `<span class="zb${zoneLight(id)?" light":""}" style="--zc:${zoneColor(id)}">${esc(id)}</span>`;
+
+// ----- počítadlo dotazů na HERE (stejné jako v kalkulátoru, sčítá se do usage/{den}) -----
+let db=null, auth=null;
+if(!LOCAL){ try{ firebase.initializeApp(FIREBASE_CONFIG); db=firebase.firestore(); auth=firebase.auth(); }catch(e){ console.warn("Firebase nedostupný:",e); } }
+const USAGE_KEY="dek_here_usage";
+let usagePending={}, usageTimer=null;
+function flushUsage(){
+  usageTimer=null; if(!db) return; const day=new Date().toISOString().slice(0,10); const inc={};
+  Object.entries(usagePending).forEach(([k,v])=>{ if(v>0) inc[k]=firebase.firestore.FieldValue.increment(v); }); usagePending={};
+  if(Object.keys(inc).length) db.collection("usage").doc(day).set(inc,{merge:true}).catch(e=>console.warn("usage:",e.message));
+}
+function apiLog(service,n=1){
+  if(LOCAL) return;
+  try{ const d=new Date(), day=d.toISOString().slice(0,10); const u=JSON.parse(localStorage.getItem(USAGE_KEY)||"{}"); u[day]=u[day]||{}; u[day][service]=(u[day][service]||0)+n;
+    Object.keys(u).forEach(k=>{ if((d-new Date(k))/864e5>95) delete u[k]; }); localStorage.setItem(USAGE_KEY,JSON.stringify(u)); }catch(e){}
+  usagePending[service]=(usagePending[service]||0)+n;
+  if(!usageTimer) usageTimer=setTimeout(flushUsage,8000);
+}
+window.addEventListener("beforeunload",()=>{ if(usageTimer){ clearTimeout(usageTimer); flushUsage(); } });
+
+// ----- nastavení půjčovny -----
+const DEF_SETTINGS={fuelOn:true,fuelPct:10,handlingFee:300,vat:21,
+  weightCats:[{label:"0,1 – 6 t",max:6000},{label:"6,1 – 12 t",max:12000},{label:"12,1 – 20 t",max:20000}],
+  hrVehicle:{weight:26000,height:350,width:255,length:990,axles:3},
+  hrVehicleTow:{weight:40000,height:350,width:255,length:1800,axles:5},
+  items:{transport:{code:"",desc:"Doprava PŮJČOVNA DEK – závoz / svoz stroje",mj:"x",grp:"DOPRAVA"},
+    handling:{code:"",desc:"Manipulace stroje",mj:"ks",grp:"DOPRAVA"},
+    hr:{code:"",desc:"Doprava PŮJČOVNA DEK – auto s hydraulickou rukou",mj:"x",grp:"DOPRAVA"},
+    hrHandling:{code:"",desc:"Manipulace hydraulickou rukou",mj:"x",grp:"DOPRAVA"},
+    fuel:{code:"",desc:"Doprava PŮJČOVNA DEK (palivový příplatek)",mj:"x",grp:"DOPRAVA"}}};
+let cfg={settings:structuredClone(DEF_SETTINGS),depots:[],machines:[]};
+let zipIndex=new Map();   // PSČ → {depot, zone}
+let localPsc=null;        // obrysy z místního souboru (jen náhled)
+const pscCache={};        // depo → Promise<{psc:{n,p}}>
+function applyConfig(d,src){
+  const s={...structuredClone(DEF_SETTINGS),...(d.settings||{})};
+  s.items={...structuredClone(DEF_SETTINGS.items),...((d.settings||{}).items||{})};
+  if(!Array.isArray(s.weightCats)||!s.weightCats.length) s.weightCats=structuredClone(DEF_SETTINGS.weightCats);
+  cfg={settings:s,depots:Array.isArray(d.depots)?d.depots:[],machines:Array.isArray(d.machines)?d.machines:[]};
+  zipIndex=new Map();
+  cfg.depots.forEach(dep=>(dep.zones||[]).forEach(z=>(z.zips||[]).forEach(p=>zipIndex.set(+p,{depot:dep,zone:z}))));
+  if(state.depotId&&!cfg.depots.some(x=>x.id===state.depotId)) state.depotId=null;
+  state.machines=state.machines.filter(m=>cfg.machines.some(x=>x.id===m.id));
+  const el=$("cfgsrc"); if(el){ el.textContent="nastavení: "+src+(d.updatedAt?` · ${new Date(d.updatedAt).toLocaleString("cs-CZ")}`:""); el.classList.toggle("local",LOCAL); }
+  fillDepotSelect(); renderDepotMarkers(); restyleAll(); render();
+}
+function loadPsc(id){
+  if(pscCache[id]) return pscCache[id];
+  const p=LOCAL?Promise.resolve((localPsc||{})[id]||{})
+    :db.collection("config").doc("psc_"+id).get().then(s=>s.exists?JSON.parse(s.data().d||"{}"):{});
+  pscCache[id]=p.catch(e=>{ delete pscCache[id]; throw e; });
+  return pscCache[id];
+}
+
+// ----- přihlášení -----
+let cfgUnsub=null;
+async function doLogin(){ const m=$("l_msg"); m.textContent=""; if(!auth){ m.textContent="Přihlašovací služba není dostupná."; return; }
+  try{ await auth.signInWithEmailAndPassword($("l_email").value.trim(),$("l_pass").value); }catch(e){ m.textContent=/user-not-found|wrong-password|invalid-credential|invalid-login/.test(e.code)?"Nesprávný e-mail nebo heslo.":"Přihlášení se nezdařilo: "+e.message; } }
+async function doLoginGoogle(){ const m=$("l_msg"); m.textContent=""; if(!auth){ m.textContent="Přihlašovací služba není dostupná."; return; }
+  try{ await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()); }catch(e){ m.textContent="Přihlášení se nezdařilo: "+e.message; } }
+function doLogout(){ if(auth) auth.signOut(); }
+
+// ----- stav zadání -----
+const state={dest:null,depotId:null,depotManual:false,mode:"zone",machines:[],catManual:null,cnt:1,cntManual:null,tripIn:true,tripOut:false,cont:1,tow:false,load:1,unload:1,route:null};
+let destSeq=0;
+const curDepot=()=>cfg.depots.find(d=>d.id===state.depotId)||null;
+const destHit=()=>state.dest&&state.dest.zip?zipIndex.get(state.dest.zip)||null:null;
+const curZone=()=>{ const h=destHit(); return h&&h.depot.id===state.depotId?h.zone:null; };
+const selMachines=()=>state.machines.map(x=>({m:cfg.machines.find(m=>m.id===x.id),qty:x.qty})).filter(x=>x.m);
+const totalKg=()=>selMachines().reduce((a,x)=>a+(+x.m.weight||0)*x.qty,0);
+const catAuto=()=>{ const ms=selMachines(); if(!ms.length) return null; const kg=totalKg(); const i=cfg.settings.weightCats.findIndex(c=>kg<=c.max); return i; }; // -1 = nad nejvyšší kategorii
+const curCatIdx=()=>state.catManual!=null?state.catManual:catAuto();
+const machineCount=()=>{ const ms=selMachines(); return ms.length?(state.cntManual!=null?state.cntManual:ms.reduce((a,x)=>a+x.qty,0)):Math.max(1,Math.round(+state.cnt||1)); };
+function haversine(a,b){ const R=6371, r=x=>x*Math.PI/180, dLat=r(b.lat-a.lat), dLng=r(b.lng-a.lng); const s=Math.sin(dLat/2)**2+Math.cos(r(a.lat))*Math.cos(r(b.lat))*Math.sin(dLng/2)**2; return 2*R*Math.asin(Math.sqrt(s)); }
+const nearestDepot=p=>cfg.depots.filter(d=>d.lat&&d.lng).slice().sort((a,b)=>haversine(p,a)-haversine(p,b))[0]||null;
+
+// ----- HERE API / místní náhled -----
+const FP_TBL={}; "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_".split("").forEach((c,i)=>FP_TBL[c]=i);
+function decodeFlex(s){ // HERE flexible polyline
+  let pos=0;
+  const readU=()=>{let r=0,sh=0;while(pos<s.length){const v=FP_TBL[s[pos++]];r+=(v&0x1f)*Math.pow(2,sh);sh+=5;if(!(v&0x20))break;}return r;};
+  const readS=()=>{const u=readU();return (u%2)? -(u-1)/2-1 : u/2;};
+  readU(); const hdr=readU(); const prec=Math.pow(10,hdr&15), third=(hdr>>4)&7;
+  let lat=0,lng=0,out=[]; while(pos<s.length){lat+=readS();lng+=readS();if(third)readS();out.push([lat/prec,lng/prec]);}
+  return out;
+}
+const NOTICE_CS={violatedBlockedRoad:"vjezd do zóny se zákazem – pouze jako dopravní obsluha k cíli",violatedVehicleRestriction:"trasa používá silnici zakázanou pro zadané vozidlo",violatedTurnRestriction:"zakázané odbočení"};
+const hereItem=it=>{ const a=it.address||{}, mv=it.mapView;
+  return {text:a.label||it.title,sub:it.title,lat:it.position.lat,lng:it.position.lng,rtype:it.resultType,zip:zipNum(a.postalCode),cc:a.countryCode||"",
+    hn:a.houseNumber||"",street:a.street||"",city:a.city||"",district:a.district||"",bbox:mv?[mv.west,mv.south,mv.east,mv.north]:null}; };
+let sugDetails=true;   // show=details vrací části adresy (číslo domu, PSČ); kdyby je HERE odmítlo, hledá se bez nich
+const here={
+  async suggest(q){
+    const u=d=>`${AUTOSUG}?q=${encodeURIComponent(q)}&at=${BIAS.lat},${BIAS.lng}&in=countryCode:CZE,SVK,DEU,AUT,POL&limit=6&lang=cs${d?"&show=details":""}&apiKey=${API_KEY}`;
+    apiLog("autosuggest"); let r=await fetch(u(sugDetails));
+    if(!r.ok&&sugDetails){ sugDetails=false; apiLog("autosuggest"); r=await fetch(u(false)); }
+    const j=await r.json();
+    return (j.items||[]).filter(it=>it.position).map(hereItem);
+  },
+  async geocode(q){
+    apiLog("geocode"); const r=await fetch(`${GEOCODE}?q=${encodeURIComponent(q)}&at=${BIAS.lat},${BIAS.lng}&lang=cs&limit=1&apiKey=${API_KEY}`);
+    if(!r.ok) throw new Error(`Hledání adresy selhalo (${r.status}).`);
+    const it=((await r.json()).items||[])[0]; return it?hereItem(it):null;
+  },
+  async reverseZip(lat,lng){
+    apiLog("geocode"); const j=await (await fetch(`${REVGEO}?at=${lat},${lng}&lang=cs&limit=1&apiKey=${API_KEY}`)).json();
+    const it=(j.items||[])[0]; return it?zipNum(it.address?.postalCode):null;
+  },
+  async route(o,d,veh,tow){
+    const p=new URLSearchParams(); p.set("vehicle[grossWeight]",veh.weight); p.set("vehicle[height]",veh.height); p.set("vehicle[width]",veh.width); p.set("vehicle[length]",veh.length); p.set("vehicle[axleCount]",veh.axles); p.set("vehicle[type]","straightTruck"); if(tow) p.set("vehicle[trailerCount]",1);
+    const u=`${ROUTER}?transportMode=truck&origin=${o.lat},${o.lng}&destination=${d.lat},${d.lng}&return=summary,polyline&routingMode=fast&departureTime=any&lang=cs&units=metric&${p.toString()}&apiKey=${API_KEY}`;
+    apiLog("routing"); const r=await fetch(u), j=await r.json();
+    if(!r.ok) throw new Error(j.title||j.cause||j.error_description||`HTTP ${r.status}`);
+    if(!j.routes||!j.routes.length) throw new Error("HERE nevrátilo žádnou trasu (zkontrolujte omezení vozidla).");
+    const rt=j.routes[0];
+    return {len:rt.sections.reduce((a,s)=>a+s.summary.length,0),dur:rt.sections.reduce((a,s)=>a+s.summary.duration,0),coords:rt.sections.flatMap(s=>decodeFlex(s.polyline)),
+      notices:[...new Set(rt.sections.flatMap(s=>(s.notices||[]).map(n=>NOTICE_CS[n.code]||n.title||n.code)))]};
+  },
+};
+const NOMI="https://nominatim.openstreetmap.org";
+const preview={ // jen pro místní náhled: veřejné hledání OpenStreetMap, trasa odhadem
+  async suggest(q){ const j=await (await fetch(`${NOMI}/search?format=jsonv2&addressdetails=1&countrycodes=cz&limit=6&accept-language=cs&q=${encodeURIComponent(q)}`)).json();
+    return j.map(it=>{ const a=it.address||{}, b=(it.boundingbox||[]).map(Number);
+      return {text:it.display_name,sub:it.type,lat:+it.lat,lng:+it.lon,rtype:a.house_number?"houseNumber":(a.road?"street":"locality"),zip:zipNum(a.postcode),cc:"CZE",
+        hn:a.house_number||"",street:a.road||"",city:a.city||a.town||a.village||a.municipality||"",district:a.suburb||"",bbox:b.length===4?[b[2],b[0],b[3],b[1]]:null}; }); },
+  async geocode(q){ return (await this.suggest(q))[0]||null; },
+  async reverseZip(lat,lng){ const j=await (await fetch(`${NOMI}/reverse?format=jsonv2&lat=${lat}&lon=${lng}&accept-language=cs`)).json(); return zipNum(j.address?.postcode); },
+  async route(o,d){ const km=haversine(o,d)*1.3; return {len:km*1000,dur:km/50*3600,coords:[[o.lat,o.lng],[d.lat,d.lng]],notices:["místní náhled bez HERE: km odhadnuty vzdušnou čarou × 1,3"]}; },
+};
+const api=LOCAL?preview:here;
+
+// ----- registr adres RÚIAN (ČÚZK): oficiální PSČ adresních míst -----
+// Zóna je dána PSČ. PSČ se proto nebere z odhadu geokodéru, ale z adresního místa ve státním registru;
+// u ulice nebo obce se zjistí PSČ všech jejich adres. Služba je veřejná a nepočítá se do limitů HERE.
+const RUIAN="https://ags.cuzk.gov.cz/arcgis/rest/services/RUIAN/Vyhledavaci_sluzba_nad_daty_RUIAN/MapServer";
+const R_KIND={AdresniMisto:{l:1,t:"adresa"},Ulice:{l:4,t:"ulice"},Obec:{l:12,t:"obec"},CastObce:{l:11,t:"část obce"},MestskyObvodMestskaCastVeStatutarnimMesteAHlavnimMestePraze:{l:8,t:"městská část"}};
+const R_STAT='[{"statisticType":"count","onStatisticField":"kod","outStatisticFieldName":"n"}]';
+async function rq(path,params,post=false){
+  const body=new URLSearchParams({f:"json",...params}), ctl=new AbortController(), t=setTimeout(()=>ctl.abort(),9000);
+  try{ const r=post?await fetch(RUIAN+path,{method:"POST",body,signal:ctl.signal}):await fetch(`${RUIAN}${path}?${body}`,{signal:ctl.signal});
+    if(!r.ok) throw new Error("RÚIAN HTTP "+r.status); const j=await r.json(); if(j.error) throw new Error("RÚIAN: "+(j.error.message||j.error.code)); return j; }
+  finally{ clearTimeout(t); }
+}
+const rStats=j=>(j.features||[]).map(f=>({zip:+f.attributes.psc,n:+f.attributes.n})).filter(x=>x.zip).sort((a,b)=>b.n-a.n);
+const rPoint=f=>({zip:+f.attributes.psc||null,label:f.attributes.adresa,lat:f.geometry.y,lng:f.geometry.x});
+const rAt=(lat,lng)=>({geometry:`${lng},${lat}`,geometryType:"esriGeometryPoint",inSR:4326});
+const ruian={
+  async suggest(q){ const j=await rq("/exts/GeocodeSOE/suggest",{text:q,maxSuggestions:40}); const seen=new Set(), out=[], nq=norm(q).trim();
+    for(const s of j.suggestions||[]){ const k=R_KIND[s.type]; if(!k) continue; const [l,oid]=String(s.magicKey).split("_"); if(+l!==k.l||!oid) continue;
+      const key=norm(s.text); if(seen.has(key)) continue; seen.add(key);
+      const nm=norm(s.text.split(/ \(|,/)[0]).trim(); out.push({ruian:true,rk:s.type,oid:+oid,text:s.text,rank:nm===nq?0:(nm.startsWith(nq)?1:2)}); }
+    return out.map((x,i)=>[x,i]).sort((a,b)=>a[0].rank-b[0].rank||a[1]-b[1]).map(x=>x[0]).slice(0,8); },   // přesná shoda názvu první, jinak pořadí registru
+  async point(oid){ const j=await rq("/1/query",{objectIds:oid,outFields:"psc,adresa",outSR:4326,returnGeometry:true}); const f=(j.features||[])[0]; return f?rPoint(f):null; },
+  async near(lat,lng,dist,where){ const j=await rq("/1/query",{...rAt(lat,lng),distance:dist,units:"esriSRUnit_Meter",outSR:4326,returnGeometry:true,outFields:"psc,adresa",where,resultRecordCount:60}); return (j.features||[]).map(rPoint); },
+  async statsNear(lat,lng,dist){ return rStats(await rq("/1/query",{...rAt(lat,lng),distance:dist,units:"esriSRUnit_Meter",outStatistics:R_STAT,groupByFieldsForStatistics:"psc"})); },
+  async statsWhere(where){ return rStats(await rq("/1/query",{where,outStatistics:R_STAT,groupByFieldsForStatistics:"psc"})); },
+  async statsGeom(geometry,type,sr=4326){ return rStats(await rq("/1/query",{geometry:JSON.stringify(geometry),geometryType:type,inSR:sr,spatialRel:"esriSpatialRelIntersects",outStatistics:R_STAT,groupByFieldsForStatistics:"psc"},true)); },
+  async features(layer,params){ const j=await rq(`/${layer}/query`,{outFields:"objectid,kod,nazev",outSR:4326,returnGeometry:true,...params}); return j.features||[]; },
+  async statsUnit(layer,oid){ // PSČ všech adres uvnitř obce / části obce; obrys se posílá v původních souřadnicích registru, aby se hranice nepřepočtem neposunula
+    const j=await rq(`/${layer}/query`,{objectIds:oid,outFields:"objectid",returnGeometry:true}), f=(j.features||[])[0]; if(!f) return [];
+    return this.statsGeom({rings:f.geometry.rings},"esriGeometryPolygon",(j.spatialReference||{}).wkid||102067); },
+};
+function shapeInfo(g){ // geometrie z RÚIAN (obrys obce / osa ulice) → střed, hranice a body pro mapu
+  const parts=(g.rings||g.paths||[]).map(r=>r.map(p=>[p[1],p[0]])); let s=90,w=180,n=-90,e=-180;
+  parts.forEach(r=>r.forEach(p=>{ if(p[0]<s)s=p[0]; if(p[0]>n)n=p[0]; if(p[1]<w)w=p[1]; if(p[1]>e)e=p[1]; }));
+  let c={lat:(s+n)/2,lng:(w+e)/2};
+  if(g.rings){ let best=null; parts.forEach(r=>{ const k=ringCentroid(r); if(!best||k.area>best.area) best=k; }); if(best) c=best; }
+  else { const r=parts.slice().sort((a,b)=>b.length-a.length)[0]; if(r&&r.length){ const m=r[Math.floor(r.length/2)]; c={lat:m[0],lng:m[1]}; } }
+  return {lat:c.lat,lng:c.lng,parts,poly:!!g.rings,bounds:[[s,w],[n,e]]};
+}
+const zoneKey=zip=>{ const h=zipIndex.get(zip); return h?h.depot.id+"|"+h.zone.id:"-"; };
+function unitDest(base,stats,what){ // celá ulice / obec: všechna PSČ jejích adres v jedné zóně → jisté; jinak se zóna neurčí
+  if(new Set(stats.map(s=>zoneKey(s.zip))).size===1) return {...base,zip:stats[0].zip,zips:stats,prec:"unit",what};
+  return {...base,zip:null,cands:stats,prec:"ambig",what};
+}
+async function zonesAround(lat,lng,m){ // PSČ obrysů v okruhu m metrů (kontrola hranice zón)
+  const dLat=m/111320, dLng=m/(111320*Math.cos(lat*Math.PI/180)), out=new Set();
+  for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1],[.7,.7],[.7,-.7],[-.7,.7],[-.7,-.7]]){ const z=await zipByPolygon(lat+a*dLat,lng+b*dLng); if(z) out.add(z); }
+  return [...out];
+}
+async function pointDest(base,why,noRuian=false){ // bod bez adresního místa: PSČ podle obrysu + PSČ okolních adres a hranice zón v okolí
+  const pz=await zipByPolygon(base.lat,base.lng); let near=[];
+  if(!noRuian) near=await ruian.statsNear(base.lat,base.lng,250);
+  const all=near.slice(); if(pz&&!all.some(s=>s.zip===pz)) all.unshift({zip:pz,n:0});
+  for(const m of noRuian?(base.wide?[400,1500]:[400]):[120]) (await zonesAround(base.lat,base.lng,m)).forEach(z=>{ if(!all.some(s=>s.zip===z)) all.push({zip:z,n:0}); });
+  if(base.zipHint&&!all.some(s=>s.zip===base.zipHint)) all.push({zip:base.zipHint,n:0});
+  const prec=noRuian?"unverified":"point";
+  if(!all.length) return {...base,zip:null,prec,why};
+  if(new Set(all.map(s=>zoneKey(s.zip))).size===1) return {...base,zip:pz||all[0].zip,prec,why};
+  return {...base,zip:null,cands:all,prec:"ambig",what:"místo",why};
+}
+function parseHn(it){ // čísla domu z výsledku hledání: "439/15" → [439,15], "15a" → [15]
+  let s=it.hn; if(!s&&it.rtype==="houseNumber"){ const m=String(it.text||"").split(",")[0].match(/(\d+[a-zA-Z]?(?:\/\d+[a-zA-Z]?)?)\s*$/); s=m?m[1]:""; }
+  const nums=[...String(s||"").matchAll(/\d+/g)].map(m=>+m[0]).filter(n=>n>0&&n<32000); return nums.length?nums.slice(0,2):null;
+}
+async function matchAddress(it,nums){ // adresní místo v RÚIAN podle čísla domu v okolí nalezené polohy
+  const [a,b]=nums, where=b?`(cislodomovni=${a} AND cisloorientacni=${b}) OR (cislodomovni=${b} AND cisloorientacni=${a})`:`cislodomovni=${a} OR cisloorientacni=${a}`;
+  let c=await ruian.near(it.lat,it.lng,400,where); if(!c.length) return null;
+  const st=norm(it.street||""); let byStreet=false;
+  if(st){ const m=c.filter(p=>norm(p.label).includes(st)); if(m.length){ c=m; byStreet=true; } }
+  if(!byStreet&&new Set(c.map(p=>zoneKey(p.zip))).size>1) return null;   // stejné číslo ve více zónách a ulice nesedí → nehádat
+  return c.sort((x,y)=>haversine(it,x)-haversine(it,y))[0];
+}
+async function resolveRuian(it){ // položka z našeptávače registru adres
+  if(it.rk==="AdresniMisto"){ const p=await ruian.point(it.oid); if(!p) throw new Error("Adresní místo se v registru nenašlo.");
+    return {label:p.label,lat:p.lat,lng:p.lng,zip:p.zip,prec:"exact",rtype:"houseNumber",cc:"CZE"}; }
+  const k=R_KIND[it.rk], f=(await ruian.features(k.l,{objectIds:it.oid}))[0]; if(!f) throw new Error("Místo se v registru nenašlo.");
+  const sh=shapeInfo(f.geometry), base={label:it.text,lat:sh.lat,lng:sh.lng,shape:sh,rtype:it.rk==="Ulice"?"street":"locality",cc:"CZE",approx:true};
+  const stats=it.rk==="Ulice"?await ruian.statsWhere("ulice="+(+f.attributes.kod)):await ruian.statsUnit(k.l,it.oid);
+  return stats.length?unitDest(base,stats,k.t):pointDest(base,k.t+" bez adresních míst");
+}
+async function resolveOther(it){ // výsledek z HERE / OpenStreetMap → ověření v registru adres
+  const base={label:it.text,lat:it.lat,lng:it.lng,rtype:it.rtype,cc:it.cc||"CZE"};
+  if(base.cc!=="CZE") return {...base,zip:it.zip||null,prec:"foreign"};
+  if(it.rtype==="postalCodePoint"&&it.zip) return {...base,zip:it.zip,prec:"zip",approx:true};
+  const hn=parseHn(it);
+  if(hn){ const p=await matchAddress(it,hn);
+    return p?{...base,label:p.label,lat:p.lat,lng:p.lng,zip:p.zip,prec:"exact",rtype:"houseNumber"}:pointDest({...base,approx:true},"číslo domu se v registru adres nenašlo"); }
+  const here12=()=>ruian.features(12,{...rAt(it.lat,it.lng)});
+  if(it.rtype==="street"){
+    if(it.street){ const o=(await ruian.features(12,{...rAt(it.lat,it.lng),returnGeometry:false}))[0];
+      if(o){ const ss=await ruian.features(4,{where:`obec=${+o.attributes.kod} AND nazev='${it.street.replace(/'/g,"''")}'`});
+        if(ss.length===1){ const stats=await ruian.statsWhere("ulice="+(+ss[0].attributes.kod)); if(stats.length) return unitDest({...base,shape:shapeInfo(ss[0].geometry),approx:true},stats,"ulice"); } } }
+    if(it.bbox){ const [w,s,e,n]=it.bbox, stats=await ruian.statsGeom({xmin:w,ymin:s,xmax:e,ymax:n},"esriGeometryEnvelope"); if(stats.length) return unitDest({...base,approx:true},stats,"ulice a okolí"); }
+    return pointDest({...base,approx:true},"ulice bez čísla domu");
+  }
+  if(["locality","administrativeArea","addressBlock"].includes(it.rtype)){
+    const names=[it.city,it.district,String(it.sub||"").split(",")[0],String(it.text||"").split(",")[0]].map(norm).filter(Boolean);
+    const part=(await ruian.features(11,{...rAt(it.lat,it.lng)})).find(f=>names.includes(norm(f.attributes.nazev)));
+    const obec=(await here12())[0], f=obec&&names.includes(norm(obec.attributes.nazev))?obec:(part||obec);   // když název nesedí, bere se celá obec (širší = bezpečnější)
+    if(f){ const stats=await ruian.statsUnit(f===part?11:12,f.attributes.objectid); if(stats.length) return unitDest({...base,shape:shapeInfo(f.geometry),approx:true},stats,f===part?"část obce":"obec"); }
+    return pointDest({...base,approx:true},"místo bez adres");
+  }
+  return pointDest(base,"místo bez čísla domu");
+}
+async function fallbackDest(it){ // registr adres neodpovídá: PSČ z mapového podkladu, jen když se shodne s obrysem a okolím
+  const base={label:it.text,lat:it.lat,lng:it.lng,rtype:it.rtype,cc:it.cc||"CZE",zipHint:it.zip||null,wide:!["houseNumber","place"].includes(it.rtype),approx:!["houseNumber","place"].includes(it.rtype)};
+  if(base.cc!=="CZE") return {...base,zip:it.zip||null,prec:"foreign"};
+  if(!base.zipHint){ try{ base.zipHint=await api.reverseZip(it.lat,it.lng); }catch(e){ console.warn(e); } }
+  return pointDest(base,"registr adres není dostupný",true);
+}
+
+// ----- mapa -----
+let map=null, canvas=null, destMarker=null, routeLayer=null, unitLayer=null, depotMarkers=null, legendEl=null, hlLayer=null, tilesOn=false;
+const depotLayers={};  // depo → {group, byZip:Map, on, built}
+function decPoly(s){ // Google polyline, přesnost 5
+  let i=0,lat=0,lng=0; const out=[];
+  while(i<s.length){ let r=0,sh=0,b; do{ b=s.charCodeAt(i++)-63; r|=(b&0x1f)<<sh; sh+=5; }while(b>=0x20); lat+=(r&1)?~(r>>1):(r>>1);
+    r=0; sh=0; do{ b=s.charCodeAt(i++)-63; r|=(b&0x1f)<<sh; sh+=5; }while(b>=0x20); lng+=(r&1)?~(r>>1):(r>>1); out.push([lat/1e5,lng/1e5]); }
+  return out;
+}
+try{
+  map=L.map("map",{zoomControl:true,scrollWheelZoom:window.matchMedia("(min-width:1051px)").matches}).setView([49.8,15.5],8);
+  canvas=L.canvas({padding:.3});
+  depotMarkers=L.layerGroup().addTo(map); routeLayer=L.layerGroup().addTo(map); unitLayer=L.layerGroup().addTo(map);
+  const Legend=L.Control.extend({onAdd(){ legendEl=L.DomUtil.create("div","legend"); legendEl.style.display="none"; L.DomEvent.disableClickPropagation(legendEl); return legendEl; }});
+  new Legend({position:"bottomleft"}).addTo(map);
+}catch(e){ console.error("Mapa se nenačetla (Leaflet):",e); $("map").innerHTML='<div class="empty">Mapu se nepodařilo načíst.</div>'; }
+function startTiles(){ // dlaždice se stahují až po přihlášení
+  if(!map||tilesOn) return; tilesOn=true;
+  if(LOCAL){ L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'&copy; OpenStreetMap'}).addTo(map); return; }
+  const tile=(style,fmt,extra="")=>L.tileLayer(`https://maps.hereapi.com/v3/base/mc/{z}/{x}/{y}/${fmt}?style=${style}&size=512&lang=cs${extra}&apiKey=${API_KEY}`,{maxZoom:19,tileSize:512,zoomOffset:-1,keepBuffer:0,updateWhenIdle:true,updateWhenZooming:false,attribution:"&copy; HERE"});
+  const layers={"Mapa":tile("lite.day","png8"),"Podrobná mapa":tile("explore.day","png8"),"🚛 Omezení pro nákladní auta":tile("logistics.day","png8","&features=vehicle_restrictions:active_and_inactive"),"Satelit + popisky":tile("explore.satellite.day","jpeg")};
+  Object.entries(layers).forEach(([name,l])=>l.on("tileloadstart",()=>apiLog(/Omezení/.test(name)?"tileAdv":"tile")));
+  layers["Mapa"].addTo(map); L.control.layers(layers,null,{position:"topright",collapsed:true}).addTo(map);
+}
+function styleFor(zip,depId){ const h=zipIndex.get(zip), col=h&&h.depot.id===depId?zoneColor(h.zone.id):"#9aa0a6"; return {color:col,weight:1,opacity:.9,fillColor:col,fillOpacity:.32}; }
+function tipFor(zip,name){
+  const h=zipIndex.get(zip); if(!h) return `<b>${fmtZip(zip)}</b> ${esc(name)}<br>není v žádné zóně`;
+  const ci=curCatIdx(), cats=cfg.settings.weightCats;
+  const price=ci!=null&&ci>=0?`${esc(cats[ci].label)}: <b>${fmtCzk(h.zone.prices[ci]||0)}</b>`:cats.map((c,i)=>fmtCzk(h.zone.prices[i]||0)).join(" / ");
+  return `<b>${esc(h.depot.name)} · zóna ${esc(h.zone.id)}</b><br>${fmtZip(zip)} ${esc(name)}<br>${price}`;
+}
+function buildDepotLayer(dep,rec,data){
+  rec.group.clearLayers(); rec.byZip.clear();
+  for(const [zs,o] of Object.entries(data)){ const zip=+zs;
+    const lay=L.polygon(o.p.map(pg=>pg.map(decPoly)),{renderer:canvas,...styleFor(zip,dep.id)}); lay._zip=zip; lay._name=o.n||"";
+    lay.bindTooltip(()=>tipFor(zip,o.n||""),{sticky:true});
+    lay.on("click",e=>{ L.DomEvent.stopPropagation(e); pickFromMap(zip,o.n||"",e.latlng); });
+    lay.addTo(rec.group); rec.byZip.set(zip,lay); }
+  rec.built=true;
+}
+const recOf=id=>depotLayers[id]||(depotLayers[id]={group:L.layerGroup(),byZip:new Map(),on:false,built:false,loading:false});
+async function ensureDepot(id){ // načte a připraví obrysy depa (bez zobrazení)
+  const dep=cfg.depots.find(d=>d.id===id); if(!dep||!map) return null; const rec=recOf(id);
+  if(!rec.built){ rec.loading=true; renderChips();
+    try{ buildDepotLayer(dep,rec,await loadPsc(id)); }
+    catch(e){ console.warn("Obrysy PSČ:",e); setNote(`Obrysy zón depa ${dep.name} se nepodařilo načíst (${e.code||e.message}). Kalkulace podle PSČ funguje i bez nich.`); }
+    finally{ rec.loading=false; } }
+  return rec;
+}
+async function showDepot(id,on){
+  if(!map) return; const rec=recOf(id); rec.on=on;
+  if(!on){ map.removeLayer(rec.group); renderChips(); return; }
+  await ensureDepot(id);
+  if(rec.on&&rec.built){ rec.group.addTo(map); highlight(); } else if(!rec.built) rec.on=false;
+  renderChips();
+}
+function restyleAll(){ Object.entries(depotLayers).forEach(([id,rec])=>rec.byZip.forEach((lay,zip)=>lay.setStyle(styleFor(zip,id)))); hlLayer=null; highlight(); }
+function highlight(){
+  if(hlLayer){ hlLayer.setStyle(styleFor(hlLayer._zip,hlLayer._dep)); hlLayer=null; }
+  const h=destHit(); if(!h) return; const lay=depotLayers[h.depot.id]?.byZip.get(state.dest.zip); if(!lay) return;
+  lay._dep=h.depot.id; lay.setStyle({color:"#111",weight:3,opacity:1,fillOpacity:.5}); lay.bringToFront(); hlLayer=lay;
+}
+function renderDepotMarkers(){
+  if(!map) return; depotMarkers.clearLayers();
+  cfg.depots.forEach(d=>{ if(!d.lat||!d.lng) return;
+    L.marker([d.lat,d.lng],{icon:L.divIcon({className:"",html:`<div class="dpin">${esc(d.name)}</div>`,iconSize:[0,0]}),zIndexOffset:500}).bindTooltip(`Depo ${esc(d.name)} – kliknutím zobrazíte / skryjete zóny`,{direction:"top",offset:[0,-28]})
+      .on("click",()=>showDepot(d.id,!recOf(d.id).on)).addTo(depotMarkers); });
+}
+function renderChips(){
+  const box=$("dchips"); if(!box) return;
+  box.innerHTML='<span class="lbl">Zóny dep:</span>'+cfg.depots.map(d=>{ const r=depotLayers[d.id]||{}; return `<button type="button" class="dchip${r.on?" on":""}${d.id===state.depotId?" cur":""}${r.loading?" loading":""}" data-id="${esc(d.id)}">${esc(d.name)}</button>`; }).join("")
+    +(cfg.depots.length?'<button type="button" class="linkbtn" data-all="1" style="margin-left:6px">vše</button><button type="button" class="linkbtn" data-all="0" style="margin-left:8px">nic</button>':"");
+}
+$("dchips").addEventListener("click",e=>{ const b=e.target.closest("button"); if(!b) return;
+  if(b.dataset.id) showDepot(b.dataset.id,!recOf(b.dataset.id).on);
+  else if(b.dataset.all) cfg.depots.forEach(d=>showDepot(d.id,b.dataset.all==="1")); });
+function renderLegend(){
+  if(!legendEl) return; const d=curDepot(); if(!d){ legendEl.style.display="none"; return; }
+  const ci=curCatIdx(), cat=ci!=null&&ci>=0?cfg.settings.weightCats[ci]:null;
+  legendEl.innerHTML=`<b>${esc(d.name)}</b><small>${cat?esc(cat.label):"zóny"}</small>`+(d.zones||[]).map(z=>`<div class="lr" style="--zc:${zoneColor(z.id)}"><i></i><span>${esc(z.id)}</span>${cat?fmtCzk(z.prices[ci]||0):""}</div>`).join("");
+  legendEl.style.display="";
+}
+function ringCentroid(r){ let a=0,cx=0,cy=0; for(let i=0;i<r.length;i++){ const p=r[i],q=r[(i+1)%r.length],f=p[1]*q[0]-q[1]*p[0]; a+=f; cx+=(p[1]+q[1])*f; cy+=(p[0]+q[0])*f; } return a?{lat:cy/(3*a),lng:cx/(3*a),area:Math.abs(a/2)}:{lat:r[0][0],lng:r[0][1],area:0}; }
+function layerCentroid(lay){ let best=null; lay.getLatLngs().forEach(pg=>{ const c=ringCentroid(pg[0].map(p=>[p.lat,p.lng])); if(!best||c.area>best.area) best=c; }); return best; } // getLatLngs(): [polygon][kruh][bod]
+function drawDest(fit=true){
+  if(!map) return; if(destMarker){ destMarker.remove(); destMarker=null; } unitLayer.clearLayers();
+  highlight(); const d=state.dest; if(!d||d.lat==null) return;
+  if(d.shape){ const st={color:"#111",weight:d.shape.poly?2:4,opacity:.9,dashArray:d.shape.poly?"6 6":null,fill:false,interactive:false}; (d.shape.poly?L.polygon(d.shape.parts,st):L.polyline(d.shape.parts,st)).addTo(unitLayer); }
+  destMarker=L.marker([d.lat,d.lng],{icon:L.divIcon({className:"",html:'<div class="marker-pin" style="background:#1c1f23">B</div>',iconSize:[28,28],iconAnchor:[14,14]}),zIndexOffset:900}).bindTooltip(esc(d.label),{direction:"top",offset:[0,-12]}).addTo(map);
+  if(!fit) return;
+  if(d.prec==="ambig"){ const b=L.latLngBounds(d.shape?d.shape.bounds:[[d.lat,d.lng]]); d.cands.forEach(c=>{ const h=zipIndex.get(c.zip), lay=h&&depotLayers[h.depot.id]?.byZip.get(c.zip); if(lay&&d.cands.length<=6) b.extend(lay.getBounds()); }); map.fitBounds(b.pad(0.15),{maxZoom:14}); return; }
+  const dep=curDepot(); const b=L.latLngBounds([[d.lat,d.lng]]); if(dep&&dep.lat) b.extend([dep.lat,dep.lng]); if(hlLayer) b.extend(hlLayer.getBounds());
+  map.fitBounds(b.pad(0.25),{maxZoom:13});
+}
+function clearRoute(){ if(routeLayer) routeLayer.clearLayers(); }
+
+// ----- adresa / PSČ -----
+function setNote(t,cls="bad"){ $("destnote").innerHTML=t?`<div class="note ${cls}">${esc(t)}</div>`:""; }
+async function setDest(src){ // src: položka našeptávače (ověří se v registru adres), nebo hotový cíl s prec (PSČ zadané ručně / kliknutím do mapy)
+  const my=++destSeq; state.route=null; clearRoute(); setNote(""); setStatus("");
+  let d=src;
+  if(!src.prec){
+    state.dest={label:src.text||"",pending:true,lat:null,lng:null,zip:null,cc:"CZE"}; if(destMarker){ destMarker.remove(); destMarker=null; } if(unitLayer) unitLayer.clearLayers(); highlight(); render();
+    try{ d=src.ruian?await resolveRuian(src):await resolveOther(src); }
+    catch(e){ console.warn("Registr adres:",e); if(my!==destSeq) return;
+      if(src.ruian){ state.dest=null; setNote("Registr adres RÚIAN teď neodpovídá – zkuste to za chvíli znovu, nebo zadejte PSČ zákazníka."); render(); return; }
+      try{ d=await fallbackDest(src); }catch(e2){ console.warn(e2); d={label:src.text,lat:src.lat,lng:src.lng,zip:null,prec:"unverified",rtype:src.rtype,cc:src.cc||"CZE"}; } }
+    if(my!==destSeq) return;
+  }
+  state.dest=d;
+  const hit=destHit(), cd=d.cands?[...new Set(d.cands.map(c=>(zipIndex.get(c.zip)||{depot:{}}).depot.id).filter(Boolean))]:[];
+  if(!state.depotManual) state.depotId=hit?hit.depot.id:(cd.length===1?cd[0]:(d&&d.lat!=null?(nearestDepot(d)||{}).id||null:null));
+  render();
+  if(hit) await ensureDepot(hit.depot.id);
+  if(my!==destSeq) return;
+  if(d&&d.lat==null&&hit){ const lay=depotLayers[hit.depot.id]?.byZip.get(d.zip); if(lay){ const c=layerCentroid(lay); d.lat=c.lat; d.lng=c.lng; d.approx=true; if(!d.name) d.name=lay._name; } }
+  if(d&&hit&&!d.name) d.name=depotLayers[hit.depot.id]?.byZip.get(d.zip)?._name||"";
+  if(state.depotId) await showDepot(state.depotId,true);
+  for(const id of cd){ if(id!==state.depotId) await showDepot(id,true); }   // nejasná adresa na hranici dep: ukázat zóny všech dotčených
+  if(my!==destSeq) return;
+  drawDest(); render();
+}
+function pickCand(zip){ // z nejasné adresy vybráno konkrétní PSČ zákazníka
+  const o=state.dest||{}; state.depotManual=false;
+  setDest({label:`PSČ ${fmtZip(zip)}${o.label?" – "+o.label:""}`,lat:o.lat??null,lng:o.lng??null,zip,rtype:"zip",prec:"zip",cc:"CZE",approx:true,picked:true});
+}
+async function zipByPolygon(lat,lng){ // záložní určení PSČ podle obrysů (když ho nevrátí geokodér)
+  const inRing=(r,y,x)=>{ let ins=false; for(let i=0,j=r.length-1;i<r.length;j=i++){ const yi=r[i].lat,xi=r[i].lng,yj=r[j].lat,xj=r[j].lng; if(((yi>y)!==(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi)+xi)) ins=!ins; } return ins; };
+  const deps=cfg.depots.filter(d=>d.lat).slice().sort((a,b)=>haversine({lat,lng},a)-haversine({lat,lng},b)).slice(0,3);
+  for(const dep of deps){ const rec=await ensureDepot(dep.id); if(!rec) continue;
+    for(const [zip,lay] of rec.byZip){ if(!lay.getBounds().contains([lat,lng])) continue; if(lay.getLatLngs().some(pg=>inRing(pg[0],lat,lng)&&!pg.slice(1).some(h=>inRing(h,lat,lng)))) return zip; } }
+  return null;
+}
+function pickFromMap(zip,name,latlng){
+  const label=`${fmtZip(zip)} ${name}`.trim(); $("addr").value=label; state.depotManual=false;
+  setDest({label,name,lat:latlng.lat,lng:latlng.lng,zip,rtype:"map",prec:"zip",cc:"CZE"});
+}
+function localZips(q){ // PSČ zadané číslem se hledá bez dotazu na HERE
+  const digits=q.replace(/\s/g,""); if(!/^\d{2,5}$/.test(digits)) return [];
+  const out=[]; for(const [zip,h] of zipIndex){ if(String(zip).padStart(5,"0").startsWith(digits)){ out.push({zipItem:true,zip,cls:"zip",html:`<b>PSČ ${fmtZip(zip)}</b><small>depo ${esc(h.depot.name)} · zóna ${esc(h.zone.id)}</small>`}); if(out.length>=8) break; } }
+  out.sort((a,b)=>a.zip-b.zip);
+  if(!out.length&&digits.length===5) out.push({disabled:true,cls:"none",html:`PSČ ${fmtZip(digits)} není přiřazeno žádnému depu`});
+  return out;
+}
+function attachSuggest(inp,opt){
+  const box=inp.parentNode.querySelector(".sugg"); let items=[],sel=-1,timer,seq=0;
+  const hide=()=>{ box.style.display="none"; sel=-1; };
+  const render=()=>{ box.innerHTML=""; if(!items.length){ hide(); return; }
+    items.forEach((it,i)=>{ const d=document.createElement("div"); d.className=(it.cls||"")+(i===sel?" sel":""); d.innerHTML=it.html;
+      if(!it.disabled) d.onmousedown=e=>{ e.preventDefault(); hide(); opt.pick(it); }; box.appendChild(d); });
+    box.style.display="block"; };
+  const run=(remote=true)=>{ const q=inp.value.trim(), my=++seq; clearTimeout(timer); items=opt.local(q); sel=-1; render();
+    if(remote&&opt.remote&&q.length>=3&&!/^[\d\s]+$/.test(q)) timer=setTimeout(async()=>{ try{ const r=await opt.remote(q); if(my===seq&&document.activeElement===inp){ items=[...opt.local(q),...r]; render(); } }catch(e){ console.warn("našeptávač:",e); } },280); };
+  inp.addEventListener("input",()=>{ if(opt.changed) opt.changed(); run(); });
+  inp.addEventListener("focus",()=>run(false));
+  inp.addEventListener("blur",()=>setTimeout(hide,150));
+  inp.addEventListener("keydown",e=>{
+    const open=box.style.display==="block";
+    if(e.key==="Enter"){ e.preventDefault(); const it=open?(sel>=0?items[sel]:items.find(x=>!x.disabled&&opt.autoFirst)):null; ++seq; clearTimeout(timer); hide();
+      if(it&&!it.disabled) opt.pick(it); else if(opt.enter) opt.enter(inp.value.trim()); return; }
+    if(!open) return;
+    if(e.key==="ArrowDown"){ sel=Math.min(sel+1,items.length-1); render(); e.preventDefault(); }
+    else if(e.key==="ArrowUp"){ sel=Math.max(sel-1,0); render(); e.preventDefault(); }
+    else if(e.key==="Escape") hide();
+  });
+}
+const addrBadge=t=>t==="houseNumber"?'<span class="tbadge ok">č. p.</span>':(t==="street"?'<span class="tbadge warn">jen ulice</span>':(t&&t!=="place"?'<span class="tbadge warn">nepřesné</span>':""));
+const rBadge=k=>k==="AdresniMisto"?'<span class="tbadge ok">ověřená adresa</span>':`<span class="tbadge warn">celá ${k==="Ulice"?"ulice":(k==="Obec"?"obec":R_KIND[k].t)}</span>`;
+attachSuggest($("addr"),{
+  local:localZips,
+  remote:async q=>{ // nejdřív oficiální adresy z registru RÚIAN, pod nimi místa z mapového podkladu (firmy, stavby) – ta se po výběru v registru ověří
+    const [r,h]=await Promise.allSettled([ruian.suggest(q),api.suggest(q)]);
+    const rs=r.status==="fulfilled"?r.value:[], hs=h.status==="fulfilled"?h.value:[];
+    if(r.status==="rejected") console.warn("RÚIAN našeptávač:",r.reason); if(h.status==="rejected") console.warn("našeptávač:",h.reason);
+    const first=s=>norm(String(s).split(",")[0]).replace(/\s+/g," ").trim(), seen=new Set(rs.map(x=>first(x.text)));
+    const out=rs.map(it=>({...it,html:`${esc(it.text)}${rBadge(it.rk)}<small>registr adres RÚIAN</small>`}));
+    hs.filter(it=>!seen.has(first(it.text))).slice(0,rs.length?3:6).forEach(it=>out.push({...it,html:`${esc(it.text)}${addrBadge(it.rtype)}<small>${it.zip?"PSČ "+fmtZip(it.zip)+" · ":""}${LOCAL?"OpenStreetMap":"HERE"} – po výběru se ověří v registru adres</small>`}));
+    return out; },
+  pick:it=>{ state.depotManual=false;
+    if(it.zipItem){ $("addr").value=fmtZip(it.zip); setDest({label:"PSČ "+fmtZip(it.zip),lat:null,lng:null,zip:it.zip,rtype:"zip",prec:"zip",cc:"CZE"}); }
+    else { $("addr").value=it.text; setDest(it); } },
+  enter:async q=>{ if(!q) return; state.depotManual=false;
+    const z=zipNum(q); if(z&&/^\d{3}\s?\d{2}$/.test(q)){ setDest({label:"PSČ "+fmtZip(z),lat:null,lng:null,zip:z,rtype:"zip",prec:"zip",cc:"CZE"}); return; }
+    try{ let it=null; try{ it=(await ruian.suggest(q))[0]||null; }catch(e){ console.warn(e); }
+      if(!it) it=await api.geocode(q); if(!it){ setNote(`Adresa „${q}“ nebyla nalezena.`); return; } $("addr").value=it.text; setDest(it); }
+    catch(e){ setNote(e.message); } },
+  changed:()=>{ if(state.dest){ ++destSeq; state.dest=null; state.route=null; clearRoute(); if(destMarker){ destMarker.remove(); destMarker=null; } if(unitLayer) unitLayer.clearLayers(); highlight(); setNote(""); render(); } },
+});
+$("destver").addEventListener("click",e=>{ const b=e.target.closest("button[data-zip]"); if(b) pickCand(+b.dataset.zip); });
+
+// ----- stroje -----
+const norm=s=>String(s??"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"");
+const mName=m=>esc(m.name)+(m.model?` <span class="mmodel">${esc(m.model)}</span>`:"");
+const mDims=m=>m.len||m.wid||m.hei?`${m.len?fmtM(m.len):"?"} × ${m.wid?fmtM(m.wid):"?"}${m.hei?" × "+fmtM(m.hei):""} m`:"";
+const mMeta=m=>[[m.code,/^PP\d/.test(m.id)?m.id:""].filter(Boolean).join(" / "),m.weight?(m.ws==="typ"?"≈ ":"")+fmtKg(m.weight):"hmotnost neuvedena",mDims(m)?"d × š"+(m.hei?" × v":"")+": "+mDims(m)+(m.ds?(m.ds==="dek"?" (dle návodu stroje)":" (dle výrobce)"):""):""].filter(Boolean).map(esc).join(" · ");
+const mHay=m=>m._h||(m._h=norm([m.name,m.model,m.code,m.id].join(" ")));
+const machineModeTag=m=>m.mode==="hr"?'<span class="tbadge warn">auto s rukou</span>':(m.mode==="ind"?'<span class="tbadge warn">individuálně</span>':"");
+attachSuggest($("mq"),{
+  autoFirst:true,
+  local:q=>{ if(!cfg.machines.length) return [{disabled:true,cls:"none",html:"Seznam strojů zatím není nahraný – zvolte váhovou kategorii ručně."}];
+    const n=norm(q).split(/\s+/).filter(Boolean);
+    if(!n.length) return [];
+    const inName=m=>{ const t=" "+norm(m.name)+" "; return n.every(w=>t.includes(" "+w)); };
+    const list=cfg.machines.filter(m=>{ const h=mHay(m); return n.every(w=>h.includes(w)); }).map((m,i)=>[m,inName(m)?0:1,i]).sort((a,b)=>a[1]-b[1]||a[2]-b[2]).slice(0,60).map(x=>x[0]);
+    return list.length?list.map(m=>({m,html:`${mName(m)}${machineModeTag(m)}<small>${mMeta(m)}</small>`})):[{disabled:true,cls:"none",html:"Žádný stroj neodpovídá hledání."}]; },
+  pick:it=>{ if(!it.m) return; const ex=state.machines.find(x=>x.id===it.m.id); if(ex) ex.qty++; else state.machines.push({id:it.m.id,qty:1});
+    state.catManual=null; state.cntManual=null; if(it.m.mode==="hr"&&state.mode!=="hr") state.mode="hr";
+    $("mq").value=""; render(); },
+});
+$("mlist").addEventListener("click",e=>{ const b=e.target.closest("button"); if(!b) return; const x=state.machines.find(m=>m.id===b.dataset.id); if(!x) return;
+  if(b.dataset.a==="+") x.qty++; else if(b.dataset.a==="-") x.qty=Math.max(1,x.qty-1); else state.machines=state.machines.filter(m=>m!==x);
+  state.catManual=null; state.cntManual=null; render(); });
+
+// ----- ovládací prvky -----
+function fillDepotSelect(){ const s=$("depot"); s.innerHTML='<option value="">– podle adresy –</option>'+cfg.depots.map(d=>`<option value="${esc(d.id)}">${esc(d.name)}</option>`).join(""); s.value=state.depotId||""; }
+function onDepotChange(){ const v=$("depot").value; state.depotManual=!!v; state.route=null; clearRoute(); setStatus("");
+  if(v) state.depotId=v; else { const h=destHit(); state.depotId=h?h.depot.id:(state.dest&&state.dest.lat!=null?(nearestDepot(state.dest)||{}).id||null:null); }
+  render(); if(state.depotId) showDepot(state.depotId,true).then(()=>drawDest()); }
+$("modeSeg").addEventListener("click",e=>{ const b=e.target.closest("button"); if(!b) return; state.mode=b.dataset.m; render(); });
+$("catSeg").addEventListener("click",e=>{ const b=e.target.closest("button"); if(!b) return; const i=+b.dataset.i; state.catManual=(state.catManual===i&&catAuto()!=null)?null:i; render(); });
+$("contSeg").addEventListener("click",e=>{ const b=e.target.closest("button"); if(!b) return; state.cont=+b.dataset.c; render(); });
+$("cnt").addEventListener("input",()=>{ const v=$("cnt").value; if(selMachines().length) state.cntManual=v===""?null:Math.max(0,Math.round(+v||0)); else state.cnt=v; renderResult(); });
+$("tripIn").addEventListener("change",()=>{ state.tripIn=$("tripIn").checked; if(!state.tripIn&&!state.tripOut){ state.tripOut=true; } render(); });
+$("tripOut").addEventListener("change",()=>{ state.tripOut=$("tripOut").checked; if(!state.tripIn&&!state.tripOut){ state.tripIn=true; } render(); });
+$("tow").addEventListener("change",()=>{ state.tow=$("tow").checked; state.route=null; clearRoute(); setStatus(""); render(); });
+$("hrLoad").addEventListener("input",()=>{ state.load=Math.max(0,Math.round(+$("hrLoad").value||0)); renderResult(); });
+$("hrUnload").addEventListener("input",()=>{ state.unload=Math.max(0,Math.round(+$("hrUnload").value||0)); renderResult(); });
+function clearForm(){
+  ++destSeq; Object.assign(state,{dest:null,depotId:null,depotManual:false,mode:"zone",machines:[],catManual:null,cnt:1,cntManual:null,tripIn:true,tripOut:false,cont:1,tow:false,load:1,unload:1,route:null});
+  $("addr").value=""; $("mq").value=""; $("cnt").value=1; $("hrLoad").value=1; $("hrUnload").value=1; setNote(""); setStatus(""); clearRoute(); if(destMarker){ destMarker.remove(); destMarker=null; } if(unitLayer) unitLayer.clearLayers(); highlight(); render(); if(map) map.setView([49.8,15.5],8,{animate:false});
+}
+const setStatus=(t,err=false)=>{ $("status").textContent=t; $("status").className=err?"err":""; };
+
+// ----- trasa pro auto s rukou (mimo zónu A se platí podle km) -----
+async function calcRoute(){
+  const dep=curDepot(), d=state.dest; if(!dep||!d||d.lat==null){ setStatus("Zadejte adresu zákazníka a depo.",true); return; }
+  const btn=$("routeBtn"); btn.disabled=true; clearRoute();
+  try{
+    const veh=state.tow?cfg.settings.hrVehicleTow:cfg.settings.hrVehicle, o={lat:dep.lat,lng:dep.lng};
+    setStatus("Počítám trasu tam…"); const there=await api.route(o,d,veh,state.tow);
+    let back=null; setStatus("Počítám trasu zpět…");
+    try{ back=await api.route(d,o,veh,state.tow); }catch(e){ console.warn("Trasa zpět se nepodařila:",e); }
+    state.route={there:there.len,back:back?back.len:there.len,backEst:!back,dur:there.dur+(back?back.dur:there.dur),notices:[...there.notices.map(n=>"tam: "+n),...(back?back.notices.map(n=>"zpět: "+n):[])],approx:!!d.approx};
+    state.route.km=(state.route.there+state.route.back)/1000;
+    if(map){ if(back) L.polyline(back.coords,{color:"#1c1f23",weight:4,opacity:.7,dashArray:"8 8"}).bindTooltip(`Cesta zpět: ${fmtKm(back.len)}`,{sticky:true}).addTo(routeLayer);
+      const line=L.polyline(there.coords,{color:"#d1121b",weight:6,opacity:.95}).bindTooltip(`Cesta tam: ${fmtKm(there.len)}`,{sticky:true}).addTo(routeLayer); map.fitBounds(line.getBounds().pad(0.1),{maxZoom:14}); }
+    setStatus(`Hotovo – tam ${fmtKm(state.route.there)}, zpět ${fmtKm(state.route.back)}${back?"":" (odhad)"}, ${fmtTime(state.route.dur)}.`);
+  }catch(e){ state.route=null; setStatus(e.message,true); }
+  finally{ btn.disabled=false; renderResult(); }
+}
+
+// ----- kalkulace -----
+function quote(){
+  const s=cfg.settings, it=s.items, d=curDepot(), z=curZone(), hit=destHit(), warn=[], rows=[];
+  if(!state.dest) return {need:"Zadejte adresu zákazníka nebo PSČ."};
+  if(state.dest.pending) return {need:"Ověřuji adresu v registru adres…"};
+  if(state.dest.prec==="ambig") return {need:"Adresa není přesná a zasahuje do více zón. Doplňte ulici a číslo domu, nebo pod adresou vyberte PSČ zákazníka – bez toho se cena neurčí."};
+  if(state.dest.prec==="unverified") warn.push("PSČ adresy se nepodařilo ověřit v registru adres – zkontrolujte zónu.");
+  if(state.dest.cc&&state.dest.cc!=="CZE") warn.push("Adresa je mimo území ČR – doprava podléhá individuálnímu nacenění.");
+  const ms=selMachines(), ind=ms.filter(x=>x.m.mode==="ind");
+  if(ind.length) warn.push(`${ind.map(x=>x.m.name).join(", ")}: doprava podléhá individuálnímu nacenění.`);
+  if(!d) return {need:state.dest.zip?`PSČ ${fmtZip(state.dest.zip)} není přiřazeno žádnému depu – vyberte depo ručně nebo dopravu naceňte individuálně.`:"Vyberte depo.",warn};
+  let transport=0;
+  if(state.mode==="zone"){
+    if(!z) return {need:hit?`PSČ ${fmtZip(state.dest.zip)} patří do zón depa ${hit.depot.name} (zóna ${hit.zone.id}), ne depa ${d.name}. Zónová cena z depa ${d.name} neexistuje – individuální nacenění.`
+      :(state.dest.zip?`PSČ ${fmtZip(state.dest.zip)} není v žádné zóně – doprava podléhá individuálnímu nacenění.`:"U adresy se nepodařilo určit PSČ – zadejte PSČ ručně."),warn};
+    const ci=curCatIdx(), cats=s.weightCats;
+    if(ci===-1) return {need:`Celková hmotnost strojů ${fmtKg(totalKg())} je nad nejvyšší váhovou kategorií (${cats[cats.length-1].label}) – individuální nacenění.`,warn};
+    if(ci==null) return {need:"Vyberte stroj nebo váhovou kategorii.",warn};
+    const trips=(state.tripIn?1:0)+(state.tripOut?1:0)||1, n=machineCount(), unit=+z.prices[ci]||0;
+    const what=state.tripIn&&state.tripOut?"závoz + svoz":(state.tripOut?"svoz":"závoz"), auto=catAuto();
+    if(state.catManual!=null&&auto!=null&&auto!==state.catManual) warn.push(`Váhová kategorie je zvolena ručně (${cats[ci].label}); podle hmotnosti strojů ${fmtKg(totalKg())} vychází ${auto>=0?cats[auto].label:"nad nejvyšší kategorii – individuální nacenění"}.`);
+    const wide=ms.filter(x=>+x.m.wid>2.55);
+    if(wide.length) warn.push(`${wide.map(x=>`${x.m.name} (šířka ${fmtM(x.m.wid)} m)`).join(", ")}: šířka nad 2,55 m – nadrozměrný náklad, ověřte individuální nacenění.`);
+    const est=ms.filter(x=>x.m.ws==="typ"); if(est.length) warn.push(`${est.map(x=>x.m.name+(x.m.model?" "+x.m.model:"")).join(", ")}: hmotnost není u tohoto modelu na dek.cz uvedena, je převzata ze stejného typu stroje – ověřte ji.`);
+    transport=unit*trips;
+    rows.push({...it.transport,label:`Doprava (${what}) – depo ${d.name}, zóna ${z.id}`,det:`${cats[ci].label}${trips>1?` · ${trips} cesty × ${fmtCzk(unit)}`:""}`,qty:trips,unit,total:transport});
+    if(+s.handlingFee>0&&n>0) rows.push({...it.handling,label:"Manipulace stroje",det:`${n} ${plural(n,"stroj","stroje","strojů")}${trips>1?` × ${trips} cesty`:""} × ${fmtCzk(s.handlingFee)}`,qty:n*trips,unit:+s.handlingFee,total:n*trips*s.handlingFee});
+  } else {
+    const h=d.hr||{};
+    if(z&&z.id==="A"){ const unit=+(state.cont===2?h.c2:h.c1)||0; transport=unit;
+      rows.push({...it.hr,label:`Auto s rukou – paušál zóna A, ${state.cont}× kontejner`,det:"paušál obsahuje nakládku i vykládku",qty:1,unit,total:unit}); }
+    else {
+      if(!state.route) return {need:"Mimo zónu A se auto s rukou počítá podle km – klikněte na „Spočítat trasu z depa“.",warn};
+      const km=Math.round(state.route.km), rate=+(state.tow?h.kmTow:h.km)||0; transport=km*rate;
+      rows.push({...it.hr,label:`Auto s rukou${state.tow?" s vlekem":""} – podle km`,det:`${km} km (tam ${fmtKm(state.route.there)} + zpět ${fmtKm(state.route.back)}${state.route.backEst?" odhad":""}) × ${rate} Kč/km`,qty:1,unit:transport,total:transport});
+      if(state.load>0) rows.push({...it.hrHandling,desc:it.hrHandling.desc+" – nakládka",label:"Manipulace – nakládka",det:`${state.load} × ${fmtCzk(h.load||0)}`,qty:state.load,unit:+h.load||0,total:state.load*(+h.load||0)});
+      if(state.unload>0) rows.push({...it.hrHandling,desc:it.hrHandling.desc+" – vykládka",label:"Manipulace – vykládka",det:`${state.unload} × ${fmtCzk(h.unload||0)}`,qty:state.unload,unit:+h.unload||0,total:state.unload*(+h.unload||0)});
+      state.route.notices.forEach(n=>warn.push("Trasa "+n));
+      if(state.route.approx) warn.push("Trasa vede do středu oblasti PSČ – pro přesné km zadejte adresu.");
+    }
+  }
+  if(s.fuelOn&&+s.fuelPct>0&&transport>0){ const f=Math.round(transport*s.fuelPct/100); rows.push({...it.fuel,label:`Palivový příplatek ${s.fuelPct} %`,det:`z ceny dopravy ${fmtCzk(transport)}`,qty:1,unit:f,total:f}); }
+  const total=rows.reduce((a,r)=>a+r.total,0);
+  return {rows,total,gross:Math.round(total*(1+(+s.vat||0)/100)),warn};
+}
+function quoteTSV(q){
+  const t=s=>"'"+s; // textové sloupce s apostrofem, jak je má systém
+  const head=["Cis.pol","Popis","Jakost","Mnozstvi","MJ","Cenik.cena","Sleva","Jedn.cena","Celk.cena","Skup.vyr.","JePoplRec","IDVazby"].join("\t");
+  return head+"\n"+q.rows.map(r=>[t(r.code||""),t(r.desc),t("I."),r.qty,t(r.mj||"x"),r.unit,0,r.unit,r.total,t(r.grp||""),0,-1].join("\t")).join("\n");
+}
+async function copyQuote(){
+  const q=quote(); if(!q.rows) return; const t=quoteTSV(q);
+  try{ await navigator.clipboard.writeText(t); }
+  catch(e){ const ta=document.createElement("textarea"); ta.value=t; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); }
+  $("copied").textContent="Zkopírováno – vložte Ctrl+V do systému."; const b=$("copyBtn"); b.classList.add("done"); b.textContent="✓ Zkopírováno"; setTimeout(()=>{ b.classList.remove("done"); b.textContent="📋 Kopírovat kalkulaci do schránky"; },2500);
+}
+
+// ----- vykreslení -----
+function renderDestInfo(){
+  const d=state.dest, box=$("destinfo"); if(!d){ box.innerHTML=""; return; }
+  const hit=destHit(), z=curZone(), dep=curDepot(); const p=[];
+  p.push(d.zip?`<span class="pill">PSČ ${fmtZip(d.zip)}${d.name?" · "+esc(d.name):""}</span>`:`<span class="pill" style="background:#fde8e9;color:#9b0f1a">${d.prec==="ambig"?"zóna neurčena – upřesněte adresu":"PSČ neurčeno"}</span>`);
+  if(dep) p.push(`<span class="pill">depo ${esc(dep.name)}${state.depotManual?" (ručně)":""}</span>`);
+  if(z) p.push(`<span class="pill zone${zoneLight(z.id)?" light":""}" style="--zc:${zoneColor(z.id)}">zóna ${esc(z.id)}</span>`);
+  else if(d.zip) p.push(`<span class="pill" style="background:#fff3e0;color:var(--warn)">${hit?"mimo zóny zvoleného depa":"mimo zóny"}</span>`);
+  box.innerHTML=d.pending?"":p.join("");
+}
+function renderVerify(){ // jak jistě je zóna určena
+  const d=state.dest, box=$("destver"); if(!d){ box.innerHTML=""; return; }
+  if(d.pending){ box.innerHTML='<div class="ver wait">Ověřuji adresu v registru adres…</div>'; return; }
+  const zl=z=>{ const h=zipIndex.get(z); return h?`${esc(h.depot.name)} ${zb(h.zone.id)}`:"mimo zóny"; }, cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+  let h="";
+  if(d.prec==="exact") h=`<div class="ver ok">✔ <b>Ověřená adresa:</b> ${esc(d.label)}. PSČ ${fmtZip(d.zip)} je oficiální PSČ tohoto adresního místa (registr adres RÚIAN).</div>`;
+  else if(d.prec==="unit"){ const n=d.zips.reduce((a,s)=>a+s.n,0);
+    h=`<div class="ver ok">✔ <b>${cap(d.what)} ${esc(d.label)}</b> – ${n} adres${d.zips.length>1?`, PSČ ${d.zips.map(s=>fmtZip(s.zip)).join(", ")}`:`, všechny s PSČ ${fmtZip(d.zip)}`}. Celá ${d.zips.length>1?"oblast":esc(d.what)} leží v jedné zóně, číslo domu není pro cenu potřeba.</div>`; }
+  else if(d.prec==="ambig") h=`<div class="ver bad"><b>Adresa není přesná – ${esc(d.what||"místo")} zasahuje do více zón${d.why?" ("+esc(d.why)+")":""}.</b> Doplňte ulici a číslo domu, nebo vyberte PSČ zákazníka:
+      <div class="cands">${d.cands.slice().sort((a,b)=>zoneKey(a.zip).localeCompare(zoneKey(b.zip))||b.n-a.n).slice(0,40).map(c=>`<button type="button" data-zip="${c.zip}">${fmtZip(c.zip)} · ${zl(c.zip)}${c.n?` <small>${c.n} adres</small>`:""}</button>`).join("")}</div>${d.cands.length>40?`<div style="margin-top:6px">… a dalších ${d.cands.length-40} PSČ – doplňte ulici a číslo domu.</div>`:""}</div>`;
+  else if(d.prec==="point") h=`<div class="ver">Místo bez adresního bodu${d.why?" ("+esc(d.why)+")":""}. Zóna je určena podle polohy v mapě; adresy v okolí i obrysy do 120 m leží ve stejné zóně.</div>`;
+  else if(d.prec==="unverified") h=`<div class="ver warn">⚠ Registr adres RÚIAN teď není dostupný – PSČ je převzato z mapového podkladu a není ověřené. Zkontrolujte ho, nebo zadejte PSČ zákazníka ručně.</div>`;
+  else if(d.prec==="zip"&&d.picked) h=`<div class="ver">PSČ ${fmtZip(d.zip)} bylo vybráno ručně z možných PSČ nepřesné adresy.</div>`;
+  box.innerHTML=h;
+}
+function renderMachines(){
+  const ms=selMachines(), cats=cfg.settings.weightCats;
+  $("mlist").innerHTML=ms.map(x=>`<div class="mrow"><div class="nm">${mName(x.m)}${machineModeTag(x.m)}<small>${mMeta(x.m)}</small></div>
+    <div class="qty"><button type="button" data-a="-" data-id="${esc(x.m.id)}">−</button><span>${x.qty}</span><button type="button" data-a="+" data-id="${esc(x.m.id)}">+</button></div>
+    <button type="button" class="rm" title="Odebrat" data-a="x" data-id="${esc(x.m.id)}">×</button></div>`).join("");
+  const auto=catAuto(), n=ms.reduce((a,x)=>a+x.qty,0), noW=ms.filter(x=>!x.m.weight);
+  const mx=k=>Math.max(0,...ms.map(x=>+x.m[k]||0)), dimTxt=ms.some(x=>x.m.len||x.m.wid||x.m.hei)?`<br>Největší rozměry: délka ${mx("len")?fmtM(mx("len"))+" m":"?"} · šířka ${mx("wid")?fmtM(mx("wid"))+" m":"?"} · výška ${mx("hei")?fmtM(mx("hei"))+" m":"?"}${ms.some(x=>!x.m.len)?" (u některých položek rozměry chybí)":""}`:"";
+  $("msum").innerHTML=ms.length?`Celkem <b>${n} ${plural(n,"stroj","stroje","strojů")}</b> · <b>${fmtKg(totalKg())}</b>${auto>=0?` → kategorie <b>${esc(cats[auto].label)}</b>`:` → <b style="color:var(--red)">nad ${esc(cats[cats.length-1].label)}</b>`}${noW.length?` <span style="color:var(--warn)">· ${noW.length}× bez hmotnosti – zkontrolujte kategorii</span>`:""}${dimTxt}`
+    :(cfg.machines.length?"Vyberte stroje – váhová kategorie se určí ze součtu jejich hmotností. Nebo ji zvolte ručně níže.":"Seznam strojů zatím není nahraný (Administrace → Stroje). Zvolte váhovou kategorii a počet strojů ručně.");
+  const ci=curCatIdx();
+  $("catSeg").innerHTML=cats.map((c,i)=>`<button type="button" data-i="${i}" class="${i===ci?"on":""}${auto===i&&state.catManual!=null&&state.catManual!==i?" auto":""}">${esc(c.label)}</button>`).join("");
+  $("catsrc").innerHTML=state.catManual!=null&&auto!=null?`(zvoleno ručně · <button type="button" class="linkbtn" onclick="state.catManual=null;render()">vrátit podle strojů</button>)`:(auto!=null?"(podle hmotnosti strojů)":"(zvolte)");
+  const c=$("cnt"); if(document.activeElement!==c) c.value=ms.length?machineCount():state.cnt;
+}
+function renderResult(){
+  const q=quote(), box=$("result"), d=curDepot(), z=curZone();
+  const warn=(q.warn||[]).map(w=>`<div class="note">⚠ ${esc(w)}</div>`).join("");
+  if(q.need){ box.innerHTML=`<div class="empty">${esc(q.need)}</div>${warn}`; return; }
+  const noCodes=q.rows.some(r=>!r.code);
+  box.innerHTML=`<div class="stats">
+      <div class="stat"><small>Depo</small><b>${esc(d.name)}</b></div>
+      <div class="stat"><small>Zóna</small><b>${z?zb(z.id):"–"}</b></div>
+      <div class="stat"><small>PSČ</small><b>${state.dest.zip?fmtZip(state.dest.zip):"–"}</b></div>
+    </div>
+    <div class="pricebox">${q.rows.map((r,i)=>`<div class="pline"><span>${esc(r.label)}<span class="d">${esc(r.det)}</span></span><b>${i?"+ ":""}${fmtCzk(r.total)}</b></div>`).join("")}
+      <div class="pline final"><span>Cena dopravy pro zákazníka</span><span class="fin"><small>${fmtCzk(q.total)} bez DPH</small><b>${fmtCzk(q.gross)} s DPH</b></span></div></div>
+    ${warn}
+    <div class="qtools"><button type="button" class="copybtn" id="copyBtn" onclick="copyQuote()">📋 Kopírovat kalkulaci do schránky</button><span class="copied" id="copied"></span></div>
+    ${noCodes?'<p class="hint">Čísla položek pro systém zatím nejsou vyplněná (Administrace → Nastavení) – řádky se zkopírují bez čísla položky.</p>':""}
+    <p class="hint">Ceny bez DPH, DPH ${esc(cfg.settings.vat)} %.</p>`;
+}
+function renderPriceTables(){
+  const d=curDepot(), box=$("priceTables"); $("priceTitle").textContent=d?`Ceník depa ${d.name}`:"Ceník depa";
+  if(!d){ box.innerHTML='<p class="hint" style="margin:0">Vyberte depo nebo zadejte adresu.</p>'; return; }
+  const cats=cfg.settings.weightCats, z=curZone(), ci=state.mode==="zone"?curCatIdx():null, h=d.hr||{};
+  box.innerHTML=`<table class="pt"><thead><tr><th>Zóna / váha</th>${cats.map((c,i)=>`<th class="${i===ci?"cur":""}">${esc(c.label)}</th>`).join("")}</tr></thead><tbody>
+    ${(d.zones||[]).map(x=>`<tr class="${z&&x.id===z.id?"cur":""}"><td>${zb(x.id)}</td>${cats.map((c,i)=>`<td class="${z&&x.id===z.id&&i===ci?"cur":""}">${fmtCzk(x.prices[i]||0)}</td>`).join("")}</tr>`).join("")}</tbody></table>
+    <table class="pt" style="margin-top:14px"><thead><tr><th>Doprava s rukou – ${esc(d.name)}</th><th>Cena</th></tr></thead><tbody>
+    <tr><td>paušál 1× kontejner (zóna A)</td><td>${fmtCzk(h.c1||0)}</td></tr><tr><td>paušál 2× kontejner (zóna A)</td><td>${fmtCzk(h.c2||0)}</td></tr>
+    <tr><td>cena za km</td><td>${fmtCzk(h.km||0)}</td></tr><tr><td>cena za km s vlekem</td><td>${fmtCzk(h.kmTow||0)}</td></tr>
+    <tr><td>manipulace – nakládka</td><td>${fmtCzk(h.load||0)}</td></tr><tr><td>manipulace – vykládka</td><td>${fmtCzk(h.unload||0)}</td></tr></tbody></table>
+    <p class="hint">Paušální cena obsahuje nakládku i vykládku a platí pro zónu A.</p>`;
+}
+function renderRules(){
+  const s=cfg.settings, last=s.weightCats[s.weightCats.length-1];
+  $("rules").innerHTML=`<ul class="rules">
+    <li>Cena se určí podle PSČ adresy zákazníka (zóna depa) a váhové kategorie.</li>
+    <li>PSČ se bere z registru adres RÚIAN (oficiální PSČ adresního místa). U adresy bez čísla domu se zóna určí jen tehdy, když celá ulice nebo obec leží v jedné zóně.</li>
+    <li>Váhová kategorie odpovídá součtu hmotností všech přepravovaných strojů.</li>
+    ${+s.handlingFee>0?`<li>K ceně se účtuje poplatek za manipulaci stroje ${fmtCzk(s.handlingFee)} / 1 stroj.</li>`:""}
+    <li>Ceny se vztahují na závoz nebo svoz stroje (jedna cesta).</li>
+    ${s.fuelOn&&+s.fuelPct>0?`<li>Palivový příplatek ${esc(s.fuelPct)} % z ceníkové ceny dopravy.</li>`:""}
+    <li>Doprava autem s hydraulickou rukou má samostatný ceník každého depa: v zóně A paušál, jinde km × sazba + manipulace.</li>
+    </ul><p class="hint" style="margin-top:10px"><b>Individuálně se naceňuje:</b> doprava mimo území ČR, stroje nad ${esc(last?last.label.replace(/^.*–\s*/,""):"20 t")}, nadrozměrné stroje, převoz z jedné adresy zákazníka na jinou.</p>`;
+}
+function render(){
+  $("depot").value=state.depotManual?(state.depotId||""):""; if(!state.depotManual&&state.depotId){ const o=$("depot").options[0]; o.textContent=`– podle adresy: ${(curDepot()||{}).name||""} –`; } else $("depot").options[0].textContent="– podle adresy –";
+  document.querySelectorAll("#modeSeg button").forEach(b=>b.classList.toggle("on",b.dataset.m===state.mode));
+  document.querySelectorAll("#contSeg button").forEach(b=>b.classList.toggle("on",+b.dataset.c===state.cont));
+  $("zoneBox").style.display=state.mode==="zone"?"":"none"; $("hrBox").style.display=state.mode==="hr"?"":"none";
+  $("tripIn").checked=state.tripIn; $("tripOut").checked=state.tripOut; $("tow").checked=state.tow;
+  const z=curZone(), inA=!!(z&&z.id==="A");
+  $("routeBtn").style.display=inA?"none":""; $("hrLoad").disabled=$("hrUnload").disabled=inA;
+  $("hrhint").textContent=inA?"Adresa je v zóně A – platí paušál podle počtu kontejnerů, nakládka i vykládka jsou v ceně.":"Mimo zónu A: km tam i zpět (trasa pro nákladní auto z depa) × sazba za km + manipulace.";
+  renderDestInfo(); renderVerify(); renderMachines(); renderResult(); renderPriceTables(); renderRules(); renderChips(); renderLegend();
+}
+
+// ----- start -----
+async function startLocal(){
+  document.body.classList.remove("locked"); $("who").textContent="místní náhled"; $("logoutBtn").style.display="none"; startTiles();
+  try{ const seed=await (await fetch("local/pujcovna-seed.json")).json(); localPsc=seed.psc||{}; let c=seed.config;
+    try{ const ls=localStorage.getItem("puj_local_cfg"); if(ls) c=JSON.parse(ls); }catch(e){}
+    applyConfig(c,"místní náhled (bez HERE)"); }
+  catch(e){ $("cfgsrc").textContent="místní náhled: chybí local/pujcovna-seed.json"; }
+  setTimeout(()=>map&&map.invalidateSize(),100);
+}
+fillDepotSelect(); render();
+if(LOCAL) startLocal();
+else if(auth){ auth.onAuthStateChanged(u=>{
+  if(!u){ document.body.classList.add("locked"); if(cfgUnsub){ cfgUnsub(); cfgUnsub=null; } $("l_pass").value=""; return; }
+  document.body.classList.remove("locked"); $("who").textContent=u.email||""; startTiles();
+  setTimeout(()=>{ if(map) map.invalidateSize(); },100);
+  cfgUnsub=db.collection("config").doc(CFG_DOC).onSnapshot(s=>{
+    if(s.exists) applyConfig(s.data(),"sdílené (Firebase)"); else $("cfgsrc").textContent="nastavení: v databázi zatím nic není – nahrajte data v Administraci";
+  },e=>{
+    $("cfgsrc").textContent="nastavení: nelze načíst ("+e.code+")";
+    if(e.code==="permission-denied") auth.signOut().then(()=>{ $("l_msg").textContent=`Účet ${u.email} nemá ke kalkulátoru přístup. Požádejte správce (${ADMIN_EMAIL}) o přidání.`; });
+  });
+}); } else { $("l_msg").textContent="Přihlašovací služba není dostupná."; }
+</script>
+</body>
+</html>
