@@ -144,7 +144,6 @@
   table.pt th:first-child,table.pt td:first-child{text-align:left}
   table.pt thead th{font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);font-weight:600;border-bottom:1px solid var(--line)}
   .pdepot{font:inherit;font-size:14px;font-weight:600;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;color:inherit;max-width:190px}
-  .seg.sm{flex-wrap:nowrap}.seg.sm button{flex:none;font-size:12px;padding:5px 10px}
   .ptw{overflow-x:auto}
   table.pt2{width:100%;border-collapse:separate;border-spacing:0;font-size:14px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
   table.pt2 th,table.pt2 td{padding:11px 10px;text-align:center;white-space:nowrap;border-right:1px solid #fff;border-bottom:1px solid #fff}
@@ -267,8 +266,7 @@
   </div>
 
   <div class="card" id="priceCard">
-    <div class="card-h"><div class="ic">🏷️</div><h2>Ceník dopravy</h2><select id="priceDepot" class="pdepot" aria-label="Depo"></select>
-      <div class="seg sm" id="vatSeg"><button type="button" data-v="0" class="on">bez DPH</button><button type="button" data-v="1">s DPH</button></div></div>
+    <div class="card-h"><div class="ic">🏷️</div><h2>Ceník dopravy</h2><select id="priceDepot" class="pdepot" aria-label="Depo"></select></div>
     <div class="card-b" id="priceTables"></div>
   </div>
 
@@ -935,18 +933,17 @@ function renderResult(){
     ${noCodes?'<p class="hint">Čísla položek pro systém zatím nejsou vyplněná (Administrace → Nastavení) – řádky se zkopírují bez čísla položky.</p>':""}
     <p class="hint">Ceny bez DPH, DPH ${esc(cfg.settings.vat)} %.</p>`;
 }
-let priceDepotId=null, priceSeen=null, priceVat=false;   // ceník lze prohlížet pro libovolné depo; bez volby sleduje depo objednávky
+let priceDepotId=null, priceSeen=null;   // ceník lze prohlížet pro libovolné depo; bez volby sleduje depo objednávky
 function renderPriceTables(){
   if(priceDepotId&&priceSeen!==state.depotId) priceDepotId=null;
   const d=cfg.depots.find(x=>x.id===priceDepotId)||curDepot(), box=$("priceTables"), sel=$("priceDepot");
   sel.innerHTML=(d?"":'<option value="">– vyberte depo –</option>')+cfg.depots.map(x=>`<option value="${esc(x.id)}"${d&&x.id===d.id?" selected":""}>${esc(x.name)}</option>`).join("");
-  document.querySelectorAll("#vatSeg button").forEach(b=>b.classList.toggle("on",(b.dataset.v==="1")===priceVat));
   if(!d){ box.innerHTML='<p class="hint" style="margin:0">Vyberte depo v nabídce nahoře, nebo zadejte adresu zákazníka.</p>'; return; }
-  const cats=cfg.settings.weightCats, s=cfg.settings, vat=+s.vat||0, f=v=>fmtCzk(priceVat?Math.round(v*(1+vat/100)):v), h=d.hr||{}, zs=d.zones||[];
+  const cats=cfg.settings.weightCats, s=cfg.settings, f=fmtCzk, h=d.hr||{}, zs=d.zones||[];
   const od=curDepot(), z=od&&od.id===d.id?curZone():null, ci=z&&state.mode==="zone"?curCatIdx():null;
   box.innerHTML=`<div class="ptw"><table class="pt2"><thead><tr><th>Váha / Zóna*</th>${zs.map(x=>`<th class="${z&&x.id===z.id?"cur":""}" style="--zc:${zoneColor(x.id)}">${esc(x.id)}${z&&x.id===z.id?"<small>vaše zóna</small>":""}</th>`).join("")}</tr></thead><tbody>
     ${cats.map((c,i)=>`<tr class="${i===ci?"cur":""}"><th scope="row">${esc(c.label)}</th>${zs.map(x=>`<td data-ci="${i}" title="Použít kategorii ${esc(c.label)}" class="${z&&x.id===z.id?"cz":""}${z&&x.id===z.id&&i===ci?" cur":""}" style="--zc:${zoneColor(x.id)}">${f(x.prices[i]||0)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
-    <p class="hint" style="margin:8px 0 0">* Zóna se určí podle PSČ zákazníka, váhová kategorie podle součtu hmotností všech převážených strojů. Kliknutím na cenu zvolíte váhovou kategorii. Ceny ${priceVat?`s DPH ${esc(vat)} %`:"bez DPH"}.</p>
+    <p class="hint" style="margin:8px 0 0">* Zóna se určí podle PSČ zákazníka, váhová kategorie podle součtu hmotností všech převážených strojů. Kliknutím na cenu zvolíte váhovou kategorii. Ceny jsou bez DPH.</p>
     <div class="psub">Doprava autem s hydraulickou rukou – ${esc(d.name)}</div>
     <table class="pt"><tbody>
       <tr><td>paušál zóna A – 1× kontejner</td><td>${f(+h.c1||0)}</td></tr><tr><td>paušál zóna A – 2× kontejner</td><td>${f(+h.c2||0)}</td></tr>
@@ -958,7 +955,6 @@ function renderPriceTables(){
 }
 $("priceCard").addEventListener("change",e=>{ if(e.target.id==="priceDepot"){ priceDepotId=e.target.value||null; priceSeen=state.depotId; renderPriceTables(); } });
 $("priceCard").addEventListener("click",e=>{
-  const v=e.target.closest("#vatSeg button"); if(v){ priceVat=v.dataset.v==="1"; renderPriceTables(); return; }
   const td=e.target.closest("td[data-ci]"); if(td){ state.catManual=+td.dataset.ci; render(); } });
 function renderRules(){
   const s=cfg.settings, last=s.weightCats[s.weightCats.length-1];
