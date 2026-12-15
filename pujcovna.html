@@ -145,6 +145,8 @@
   table.pt thead th{font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);font-weight:600;border-bottom:1px solid var(--line)}
   .pdepot{font:inherit;font-size:14px;font-weight:600;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;color:inherit;max-width:190px}
   .ptw{overflow-x:auto}
+  .catinfo{margin:0 0 10px;font-size:13px;color:var(--muted)}.catinfo b{color:#1f2328}
+  table.pt2 tbody tr{cursor:pointer}
   table.pt2{width:100%;border-collapse:separate;border-spacing:0;font-size:14px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
   table.pt2 th,table.pt2 td{padding:11px 10px;text-align:center;white-space:nowrap;border-right:1px solid #fff;border-bottom:1px solid #fff}
   table.pt2 thead th{background:color-mix(in srgb,var(--zc,#64748b) 30%,#fff);font-size:15px;font-weight:700;line-height:1.2}
@@ -156,6 +158,7 @@
   table.pt2 td.cz{font-weight:600}
   table.pt2 thead th.cur{box-shadow:inset 0 -4px 0 var(--zc)}
   table.pt2 tr.cur th{background:#a9cde2}
+  table.pt2 tr.cur td{background:color-mix(in srgb,var(--zc) 28%,#fff)}
   table.pt2 td.cur{background:color-mix(in srgb,var(--zc) 40%,#fff);font-weight:800;outline:2px solid var(--zc);outline-offset:-2px}
   .psub{margin:16px 0 6px;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
   table.pt .zb{display:inline-block;min-width:24px;text-align:center;padding:1px 6px;border-radius:5px;color:#fff;background:var(--zc);font-size:12px;letter-spacing:0}
@@ -236,8 +239,6 @@
         <div class="inwrap"><input type="text" id="mq" placeholder="Hledat stroj nebo příslušenství – název, model, kód PSK / PP…" autocomplete="off"><div class="sugg"></div></div>
         <div id="mlist"></div>
         <div class="msum" id="msum"></div>
-        <label>Váhová kategorie <span class="soft" id="catsrc"></span></label>
-        <div class="seg" id="catSeg"></div>
         <div class="row">
           <div><label>Počet strojů <span class="soft">(manipulace – lze přepsat)</span></label><input type="number" id="cnt" min="0" step="1" value="1"></div>
         </div>
@@ -260,14 +261,14 @@
     </div>
   </div>
 
+  <div class="card" id="priceCard">
+    <div class="card-h"><div class="ic">🏷️</div><h2>Ceník dopravy</h2><select id="priceDepot" class="pdepot" aria-label="Depo"></select></div>
+    <div class="card-b"><div class="catinfo" id="catinfo"></div><div id="priceTables"></div></div>
+  </div>
+
   <div class="card">
     <div class="card-h"><div class="ic">💰</div><h2>Cena dopravy</h2></div>
     <div class="card-b" id="result"><div class="empty">Zadejte adresu zákazníka nebo PSČ.</div></div>
-  </div>
-
-  <div class="card" id="priceCard">
-    <div class="card-h"><div class="ic">🏷️</div><h2>Ceník dopravy</h2><select id="priceDepot" class="pdepot" aria-label="Depo"></select></div>
-    <div class="card-b" id="priceTables"></div>
   </div>
 
   <div class="card">
@@ -778,7 +779,6 @@ function onDepotChange(){ const v=$("depot").value; state.depotManual=!!v; state
   if(v) state.depotId=v; else { const h=destHit(); state.depotId=h?h.depot.id:(state.dest&&state.dest.lat!=null?(nearestDepot(state.dest)||{}).id||null:null); }
   render(); if(state.depotId) showDepot(state.depotId,true).then(()=>drawDest()); }
 $("modeSeg").addEventListener("click",e=>{ const b=e.target.closest("button"); if(!b) return; state.mode=b.dataset.m; render(); });
-$("catSeg").addEventListener("click",e=>{ const b=e.target.closest("button"); if(!b) return; const i=+b.dataset.i; state.catManual=(state.catManual===i&&catAuto()!=null)?null:i; render(); });
 $("contSeg").addEventListener("click",e=>{ const b=e.target.closest("button"); if(!b) return; state.cont=+b.dataset.c; render(); });
 $("cnt").addEventListener("input",()=>{ const v=$("cnt").value; if(selMachines().length) state.cntManual=v===""?null:Math.max(0,Math.round(+v||0)); else state.cnt=v; renderResult(); });
 $("tow").addEventListener("change",()=>{ state.tow=$("tow").checked; state.route=null; clearRoute(); setStatus(""); render(); });
@@ -901,10 +901,7 @@ function renderMachines(){
   const auto=catAuto(), n=ms.reduce((a,x)=>a+x.qty,0), noW=ms.filter(x=>!x.m.weight);
   const mx=k=>Math.max(0,...ms.map(x=>+x.m[k]||0)), dimTxt=ms.some(x=>x.m.len||x.m.wid||x.m.hei)?`<br>Největší rozměry: délka ${mx("len")?fmtM(mx("len"))+" m":"?"} · šířka ${mx("wid")?fmtM(mx("wid"))+" m":"?"} · výška ${mx("hei")?fmtM(mx("hei"))+" m":"?"}${ms.some(x=>!x.m.len)?" (u některých položek rozměry chybí)":""}`:"";
   $("msum").innerHTML=ms.length?`Celkem <b>${n} ${plural(n,"stroj","stroje","strojů")}</b> · <b>${fmtKg(totalKg())}</b>${auto>=0?` → kategorie <b>${esc(cats[auto].label)}</b>`:` → <b style="color:var(--red)">nad ${esc(cats[cats.length-1].label)}</b>`}${noW.length?` <span style="color:var(--warn)">· ${noW.length}× bez hmotnosti – zkontrolujte kategorii</span>`:""}${dimTxt}`
-    :(cfg.machines.length?"Vyberte stroje – váhová kategorie se určí ze součtu jejich hmotností. Nebo ji zvolte ručně níže.":"Seznam strojů zatím není nahraný (Administrace → Stroje). Zvolte váhovou kategorii a počet strojů ručně.");
-  const ci=curCatIdx();
-  $("catSeg").innerHTML=cats.map((c,i)=>`<button type="button" data-i="${i}" class="${i===ci?"on":""}${auto===i&&state.catManual!=null&&state.catManual!==i?" auto":""}">${esc(c.label)}</button>`).join("");
-  $("catsrc").innerHTML=state.catManual!=null&&auto!=null?`(zvoleno ručně · <button type="button" class="linkbtn" onclick="state.catManual=null;render()">vrátit podle strojů</button>)`:(auto!=null?"(podle hmotnosti strojů)":"(zvolte)");
+    :(cfg.machines.length?"Vyberte stroje – váhová kategorie se určí ze součtu jejich hmotností. Nebo ji zvolte kliknutím v ceníku níže.":"Seznam strojů zatím není nahraný (Administrace → Stroje). Zvolte váhovou kategorii a počet strojů ručně.");
   const c=$("cnt"); if(document.activeElement!==c) c.value=ms.length?machineCount():state.cnt;
 }
 function renderResult(){
@@ -916,8 +913,7 @@ function renderResult(){
       <div class="stat"><small>Depo</small><b>${esc(d.name)}</b></div>
       <div class="stat"><small>Zóna</small><b>${zb(z.id)}</b></div>
       <div class="stat"><small>PSČ</small><b>${state.dest.zip?fmtZip(state.dest.zip):"–"}</b></div></div>
-      <div class="pricebox">${cats.map((c,i)=>`<div class="pline"><span>Doprava – ${esc(c.label)}<span class="d">depo ${esc(d.name)}, zóna ${esc(z.id)}</span></span><b>${fmtCzk(z.prices[i]||0)}</b></div>`).join("")}</div>
-      <p class="hint" style="margin-top:10px">Ceny bez DPH. ${+s.handlingFee>0?`K tomu manipulace ${fmtCzk(s.handlingFee)} za stroj`:""}${s.fuelOn&&+s.fuelPct>0?`${+s.handlingFee>0?" a p":"P"}alivový příplatek ${esc(s.fuelPct)} %`:""}. Vyberte stroj a spočítá se celková cena včetně manipulace.</p>${warn}`;
+      <div class="empty" style="margin-top:10px">Vyberte stroje, nebo v ceníku výše klikněte na váhovou kategorii – zde se pak spočítá celková cena.</div>${warn}`;
     return; }
   if(q.need){ box.innerHTML=`<div class="empty">${esc(q.need)}</div>${warn}`; return; }
   const noCodes=q.rows.some(r=>!r.code);
@@ -940,10 +936,11 @@ function renderPriceTables(){
   sel.innerHTML=(d?"":'<option value="">– vyberte depo –</option>')+cfg.depots.map(x=>`<option value="${esc(x.id)}"${d&&x.id===d.id?" selected":""}>${esc(x.name)}</option>`).join("");
   if(!d){ box.innerHTML='<p class="hint" style="margin:0">Vyberte depo v nabídce nahoře, nebo zadejte adresu zákazníka.</p>'; return; }
   const cats=cfg.settings.weightCats, s=cfg.settings, f=fmtCzk, h=d.hr||{}, zs=d.zones||[];
-  const od=curDepot(), z=od&&od.id===d.id?curZone():null, ci=z&&state.mode==="zone"?curCatIdx():null;
+  const od=curDepot(), z=od&&od.id===d.id?curZone():null, ci=state.mode==="zone"?curCatIdx():null, auto=catAuto();
+  $("catinfo").innerHTML=state.mode!=="zone"?"":(ci==null?"Váhová kategorie: <b>nezvolena</b> – vyberte stroje, nebo klikněte na řádek s kategorií.":ci<0?`Váhová kategorie: <b style="color:var(--red)">nad ${esc(cats[cats.length-1].label)}</b> – individuální nacenění.`:`Váhová kategorie: <b>${esc(cats[ci].label)}</b> ${state.catManual!=null&&auto!=null?`(zvoleno ručně · <button type="button" class="linkbtn" onclick="state.catManual=null;render()">vrátit podle strojů</button>)`:(auto!=null?`(podle hmotnosti strojů, ${esc(fmtKg(totalKg()))})`:"(zvoleno ručně)")}`);
   box.innerHTML=`<div class="ptw"><table class="pt2"><thead><tr><th>Váha / Zóna*</th>${zs.map(x=>`<th class="${z&&x.id===z.id?"cur":""}" style="--zc:${zoneColor(x.id)}">${esc(x.id)}${z&&x.id===z.id?"<small>vaše zóna</small>":""}</th>`).join("")}</tr></thead><tbody>
-    ${cats.map((c,i)=>`<tr class="${i===ci?"cur":""}"><th scope="row">${esc(c.label)}</th>${zs.map(x=>`<td data-ci="${i}" title="Použít kategorii ${esc(c.label)}" class="${z&&x.id===z.id?"cz":""}${z&&x.id===z.id&&i===ci?" cur":""}" style="--zc:${zoneColor(x.id)}">${f(x.prices[i]||0)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
-    <p class="hint" style="margin:8px 0 0">* Zóna se určí podle PSČ zákazníka, váhová kategorie podle součtu hmotností všech převážených strojů. Kliknutím na cenu zvolíte váhovou kategorii. Ceny jsou bez DPH.</p>
+    ${cats.map((c,i)=>`<tr data-ci="${i}" title="Použít kategorii ${esc(c.label)}" class="${i===ci?"cur":""}"><th scope="row">${esc(c.label)}</th>${zs.map(x=>`<td class="${z&&x.id===z.id?"cz":""}${z&&x.id===z.id&&i===ci?" cur":""}" style="--zc:${zoneColor(x.id)}">${f(x.prices[i]||0)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
+    <p class="hint" style="margin:8px 0 0">* Zóna se určí podle PSČ zákazníka, váhová kategorie podle součtu hmotností všech převážených strojů. Kliknutím na řádek zvolíte váhovou kategorii. Ceny jsou bez DPH.</p>
     <div class="psub">Doprava autem s hydraulickou rukou – ${esc(d.name)}</div>
     <table class="pt"><tbody>
       <tr><td>paušál zóna A – 1× kontejner</td><td>${f(+h.c1||0)}</td></tr><tr><td>paušál zóna A – 2× kontejner</td><td>${f(+h.c2||0)}</td></tr>
@@ -955,7 +952,7 @@ function renderPriceTables(){
 }
 $("priceCard").addEventListener("change",e=>{ if(e.target.id==="priceDepot"){ priceDepotId=e.target.value||null; priceSeen=state.depotId; renderPriceTables(); } });
 $("priceCard").addEventListener("click",e=>{
-  const td=e.target.closest("td[data-ci]"); if(td){ state.catManual=+td.dataset.ci; render(); } });
+  const tr=e.target.closest("tr[data-ci]"); if(tr){ const i=+tr.dataset.ci; state.catManual=(state.catManual===i&&catAuto()!=null)?null:i; render(); } });
 function renderRules(){
   const s=cfg.settings, last=s.weightCats[s.weightCats.length-1];
   $("rules").innerHTML=`<ul class="rules">
